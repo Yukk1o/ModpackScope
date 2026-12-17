@@ -6,6 +6,7 @@ from pathlib import Path
 
 from recipe_graph.graph.simulate import simulate
 from recipe_graph.collection.resource_names import catalog, lookup
+from recipe_graph.extensions import display_providers
 from recipe_graph.artifacts import offline
 from recipe_graph.reporting import display, game_resources
 
@@ -69,7 +70,8 @@ def build(graph, scenario=None, quests=None, coverage=None, *, reports=None, gam
                 resources.update(t.get("members", ()))
     resources.update(x for routes in stages.values() for x in routes)
     types = {r["type"] for r in graph["recipes"].values()}
-    data["names"] = lookup(catalog(), resources | mobs | types, mobs)
+    providers = dict(display_providers(data.get("health") or {}))
+    data["names"] = lookup(catalog(providers=providers), resources | mobs | types, mobs, providers=providers)
     if coverage is not None:
         nodes = {x for x in resources if not x.startswith("#")}
         coverage["total"] = len(nodes)
@@ -89,7 +91,8 @@ def html_page(data, reports=None, assets=None):
     if packages().aliases:
         data = {**data, "aliases": {**packages().aliases, **data.get("aliases", {})}}
     template = (WEB_DIR / "viewer.html").read_text(encoding="utf8")
-    template = template.replace("__STRUCTURE_JS__", (WEB_DIR / "structure_view.js").read_text(encoding="utf8"))
+    building_view = (WEB_DIR / "structure_view.js").read_text("utf8") if data.get("structures") else ""
+    template = template.replace("__STRUCTURE_JS__", building_view)
     for ext in ("css", "html", "js"):
         template = template.replace(f"__QUEST_{ext.upper()}__", (WEB_DIR / f"quest_map.{ext}").read_text(encoding="utf8"))
     for name in ("report.html", "report.css", "report.js", "findings.js", "evidence.js",
@@ -99,6 +102,7 @@ def html_page(data, reports=None, assets=None):
                                     (WEB_DIR / name).read_text('utf8'))
     extra = dict(reports or {}, snapshotSha256=(data.get("runtime") or {}).get("snapshotSha256"))
     # Refresh UI strings together with the viewer. Keep evidence from the original export.
+    extra["vocabulary"] = json.loads(Path(__file__).with_name("vocabulary.json").read_text("utf8"))
     extra["messages"] = {lang: json.loads((WEB_DIR / "i18n" / (lang + ".json")).read_text("utf8"))
                          for lang in display.LANGUAGES}
     if "display" not in extra:

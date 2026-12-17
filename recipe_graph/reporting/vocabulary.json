@@ -1,0 +1,179 @@
+{
+  "groups": {
+    "modes": {
+      "graph": "graph.standardLenient",
+      "earlybefore": "graph.earlyBefore",
+      "earlyafter": "graph.earlyAfter",
+      "earlyclean": "graph.earlyNoMobs",
+      "fullbefore": "graph.allStagesBefore",
+      "fullafter": "graph.allStagesAfter",
+      "fullclean": "graph.allStagesNoMobs"
+    },
+    "processRoles": {
+      "input": "quest.consumed",
+      "catalyst": "quest.retainedCatalyst"
+    },
+    "processKeys": {
+      "fePerTick": "unit.fePerTick",
+      "temperature": "quest.temperature"
+    },
+    "kinds": {
+      "bypass": "quest.possibleBypass",
+      "review": "findings.needsReview",
+      "cycle": "quest.roundTripGains",
+      "ratio": "quest.yieldDifferences",
+      "conflict": "nav.conflicts",
+      "scenario": "quest.scenarioChecks",
+      "ignored": "quest.allowlist"
+    },
+    "evidenceNames": {
+      "empty_output": "findings.observedEmptyOutput",
+      "quantity": "findings.quantityMismatch",
+      "energy": "findings.energyMismatch",
+      "sample_match": "findings.sampleMatched",
+      "display": "findings.displayDifference",
+      "internal_id": "findings.internalId",
+      "empty_tag": "findings.requiredTagIsEmpty",
+      "no_match": "findings.sampleDidNotMatch",
+      "material_probe": "findings.materialTest",
+      "upgrade_probe": "findings.upgradeTest"
+    },
+    "inventory": {
+      "short": "quest.insufficientInventoryOrSources",
+      "unknown": "quest.quantityUnverified",
+      "conditional": "quest.conditionalSourceOrMaterial",
+      "covered": "quest.sampleInventorySufficient"
+    },
+    "trade": {
+      "candidate": "quest.potentialBypass",
+      "partial": "quest.purchasableInFull",
+      "independent": "quest.prerequisiteLinkUnverified",
+      "blocked": "quest.conditionsUnmet"
+    },
+    "auditHelp": {
+      "bypass": "quest.theStandardRouteUsesPrerequisite",
+      "review": "quest.theseRoutesLackEvidenceThey",
+      "conflict": "quest.theSameInputMayMatch",
+      "cycle": "quest.expectedNetGainOverOne",
+      "ratio": "quest.inputsAreNormalizedShownRecipes",
+      "scenario": "quest.usesTheMachinesAndInputs",
+      "ignored": "quest.localChoicesAffectOnlyThis"
+    },
+    "pathRoles": {
+      "machine": "findings.machine",
+      "tool": "findings.tool",
+      "input": "resource.input",
+      "travel": "findings.dimensionEntry"
+    },
+    "firstCheck": {
+      "UNRESOLVED": "findings.unverified",
+      "ESCAPABLE": "findings.reachableInGraph",
+      "UNSUPPORTED": "findings.sourceNotCovered",
+      "BLOCKED": "findings.knownRoutesBlocked"
+    },
+    "probeStatus": {
+      "CONFIRMED": "findings.defaultMatch",
+      "PARTIAL": "findings.testedOverlap",
+      "MATCHED": "findings.machineInputMatch",
+      "UNVERIFIED": "findings.unverified"
+    },
+    "coverage": {
+      "issues": "findings.partiallyParsedRecipes",
+      "inputs": "findings.inputSlotsWithNoCandidates",
+      "machines": "findings.activeRecipesWithUnknownMachines"
+    },
+    "trend": {
+      "current": "report.current",
+      "added": "report.added",
+      "retained": "report.retained",
+      "removed": "report.removed",
+      "blocking": "report.blocking"
+    }
+  },
+  "pages": [
+    {
+      "id": "overview",
+      "title": "nav.overview",
+      "icon": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"
+    },
+    {
+      "id": "cycles",
+      "title": "nav.cycles",
+      "icon": "M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6 M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6",
+      "heading": "report.results"
+    },
+    {
+      "id": "target",
+      "title": "nav.targets",
+      "icon": "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18 M12 16a4 4 0 1 1 0-8 4 4 0 1 1 0 8",
+      "requires": "health"
+    },
+    {
+      "id": "first",
+      "title": "nav.firstSources",
+      "icon": "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10",
+      "requires": "questReport"
+    },
+    {
+      "id": "runtime",
+      "title": "nav.recipeDiff",
+      "icon": "M3 7h17l-4-4 M21 17H4l4 4",
+      "heading": "report.comparisonsAndAudits"
+    },
+    {
+      "id": "paired",
+      "title": "nav.graphDiff",
+      "icon": "M3 4h7v16H3z M14 4h7v16h-7z"
+    },
+    {
+      "id": "conflict",
+      "title": "nav.conflicts",
+      "icon": "M3 6h3c5 0 6 12 12 12h3l-3-3 M3 18h3c5 0 6-12 12-12h3l-3 3",
+      "requires": "questReport"
+    },
+    {
+      "id": "yield",
+      "title": "nav.yields",
+      "icon": "M4 20V4 M4 20h16 M8 15l5-6 3 3 5-7",
+      "requires": "questReport"
+    },
+    {
+      "id": "quest",
+      "title": "nav.bypasses",
+      "icon": "M6 3h12v18H6z M9 9l2 2 4-5 M9 16h6",
+      "requires": "questReport"
+    },
+    {
+      "id": "coverage",
+      "title": "nav.coverage",
+      "icon": "M10 18a8 8 0 1 1 0-16 8 8 0 1 1 0 16 M16 16l6 6",
+      "heading": "report.sourceEvidence"
+    },
+    {
+      "id": "world",
+      "title": "nav.world",
+      "icon": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0 M3 12h18 M12 3q-8 9 0 18 8-9 0-18"
+    },
+    {
+      "id": "trial",
+      "title": "nav.trials",
+      "icon": "M7 3h10 M9 3v7L3 20h18l-6-10V3 M7 14h10",
+      "requires": "health"
+    }
+  ],
+  "sections": {
+    "dependency": "cycles",
+    "quest_cycle": "cycles",
+    "cycle": "yield",
+    "ratio": "yield",
+    "confirmed": "conflict",
+    "bypass": "quest",
+    "review": "quest",
+    "scenario": "quest",
+    "unsupported": "coverage"
+  },
+  "assetTypes": {
+    "fluid": "assets.type.fluid",
+    "chemical": "assets.type.chemical"
+  }
+}

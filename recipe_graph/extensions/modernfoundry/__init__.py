@@ -10,6 +10,13 @@ MATERIAL_CRAFT = {"modernfoundry:crafting_shaped_materials", "modernfoundry:craf
 
 
 def describe(out):
+    out.term("conditionNotes", "oreRate", "矿石熔炼显示倍率调整前的基础值",
+             "Ore smelting shows the base value before multipliers")
+    out.term("processRoles", "cast", "保留模具", "Retained cast")
+    out.term("processRoles", "consumedCast", "消耗模具", "Consumed cast")
+    out.term("processKeys", "oreRate", "矿石倍率类型", "Ore multiplier type")
+    out.term("processKeys", "byproductRates", "副产倍率类型", "Byproduct multiplier type")
+    out.term("processKeys", "switchSlots", "交换槽位", "Swap slots")
     out.name("recipe_graph:material_cast", "材料浇铸 · 实测", "Material casting · Tested")
     for key, body in out.matching("@material/"):
         part, sep, material = body.partition("/")

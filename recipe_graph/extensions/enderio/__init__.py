@@ -1,4 +1,20 @@
 """Ender IO 8.2.14 world fire recipes. A surface is a location, not an inventory stack."""
+import re
+
+
+def translate_name(table, key, lang):
+    # Preserve the filter code if the resource pack supplies only the base glass name.
+    glass = re.fullmatch(r"(clear_glass|fused_quartz)_([de]?)(n?[amp])(_.*)?", key)
+    if glass:
+        base, tint, code, color = glass.groups()
+        translation = "block.enderio." + base + ("_" + tint if tint else "") + (color or "")
+        if value := table.get(translation):
+            return value + " [" + code.upper() + "]"
+    if key.startswith("fluid_") and key.endswith("_still"):
+        base = key[6:-6]
+        for prefix in ("fluid", "fluid_type", "block", "item"):
+            if value := table.get(prefix + ".enderio." + base):
+                return value
 
 
 def describe(out):

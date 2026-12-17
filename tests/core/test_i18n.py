@@ -4,7 +4,7 @@ import re
 import unittest
 
 from recipe_graph.checks import first_copy, regression
-from recipe_graph.paths import WEB_DIR
+from recipe_graph.paths import TOOL_DIR, WEB_DIR
 from recipe_graph.runtime.runtime_diff import RESOLUTIONS
 
 
@@ -35,6 +35,23 @@ class LanguageTests(unittest.TestCase):
             keys.update(re.findall(r'''(?:\btr\(|data-i18n(?:-[\w-]+)?=)['"]([\w.]+)['"]''', text))
             keys.update(re.findall(r'''['"](assetIndex\.\w+)['"]''', text))
         self.assertFalse(keys - self.zh.keys(), sorted(keys - self.zh.keys()))
+
+    def test_serialized_vocabulary(self):
+        catalog = json.loads((TOOL_DIR / 'recipe_graph/reporting/vocabulary.json').read_text('utf8'))
+        keys = set(catalog['assetTypes'].values())
+        for group in catalog['groups'].values():
+            keys.update(group.values())
+        pages = {p['id'] for p in catalog['pages']}
+        self.assertEqual(len(pages), len(catalog['pages']))
+        self.assertTrue(set(catalog['sections'].values()) <= pages)
+        for page in catalog['pages']:
+            keys.add(page['title'])
+            if 'heading' in page:
+                keys.add(page['heading'])
+        self.assertFalse(keys - self.zh.keys(), sorted(keys - self.zh.keys()))
+        for file in WEB_DIR.iterdir():
+            if file.suffix in ('.js', '.html'):
+                self.assertNotRegex(file.read_text('utf8'), r'translatedMap|\boreRate\b|\bconsumedCast\b')
 
     def test_diagnostic_vocabulary(self):
         translated = {v for k, v in self.zh.items() if k.startswith('diagnostic.')}

@@ -8,13 +8,13 @@ const chapterName=k=>qr.book.chapters[book[k]?.chapter]||tr('quest.unknownChapte
 const questItems=q=>q.tasks.map(t=>t.item?label(t.item):t.value||({checkmark:tr('quest.confirmationTask'),dimension:tr('quest.dimension'),biome:tr('quest.biome')}[t.type]||t.type))
 let current,localView=false,historyQ=[],positions=new Map(),qZ=1,qX=0,qY=0,bounds,mini
 const audit=qr?.audit
-const processRoles=translatedMap(()=>({input:tr('quest.consumed'),cast:tr('quest.retainedCast'),consumedCast:tr('quest.consumedCast'),catalyst:tr('quest.retainedCatalyst')}))
-const processKeys=translatedMap(()=>({fePerTick:'FE/t',temperature:tr('quest.temperature'),oreRate:tr('quest.oreMultiplierType'),byproductRates:tr('quest.byproductMultiplierType'),priority:tr('quest.priority'),tier:tr('quest.tier'),switchSlots:tr('quest.swapSlots')}))
+const processRoles=vocabulary('processRoles')
+const processKeys=vocabulary('processKeys')
 const processQty=(id,n)=>id.startsWith('fluid:')||id.startsWith('#fluid:')?n+' mB':'×'+n
 function processOutputs(r,i){
  return r.process.results[i].map(([x,n])=>label(x)+' '+processQty(x,n)).join(' + ')
 }
-const kinds=translatedMap(()=>({bypass:tr('quest.possibleBypass'),review:tr('findings.needsReview'),cycle:tr('quest.roundTripGains'),ratio:tr('quest.yieldDifferences'),conflict:tr('nav.conflicts'),scenario:tr('quest.scenarioChecks'),ignored:tr('quest.allowlist')}))
+const kinds=vocabulary('kinds')
 const storedKey=packKey+'-audit-v1:'+location.pathname
 let localRules={},auditPage=null,gateFilter='all'
 try{localRules=JSON.parse(localStorage.getItem(storedKey)||'{}')}catch{}
@@ -107,7 +107,7 @@ function showDropEntries(box,entries){
 }
 function showInventory(box,inv){
  if(!inv)return
- const status={short:tr('quest.insufficientInventoryOrSources'),unknown:tr('quest.quantityUnverified'),conditional:tr('quest.conditionalSourceOrMaterial'),covered:tr('quest.sampleInventorySufficient')}
+ const status=translatedTerms('inventory')
  const fmt=values=>Object.entries(values).map(([x,n])=>requirementName(x)+' '+processQty(x,n)).join(tr('common.listSeparator'))
  const details=el('details',box)
  el('summary',details,tr('quest.combinedInventoryTrial',status[inv.status]))
@@ -137,7 +137,7 @@ function showCoverage(box,c){
  if(qty.length)el('p',box,tr('quest.quantitiesNeeded',qty.map(([x,n])=>label(x)+' × '+n).join(tr('common.listSeparator'))))
 }
 function showTrades(head,checks,query,indirect){
- const names={candidate:tr('quest.potentialBypass'),partial:tr('quest.purchasableInFull'),independent:tr('quest.prerequisiteLinkUnverified'),blocked:tr('quest.conditionsUnmet')}
+ const names=translatedTerms('trade')
  el('p',head,tr('quest.excludesTheGoalAndDirect'))
  if(audit.stats.tradeComparisons!=null)el('p',head,tr('quest.tradeComparisonsNewRoutesTo',audit.stats.tradeComparisons,indirect.length) )
  const price=costs=>costs.map(([id,n])=>label(id)+' × '+n).join(' + ')
@@ -263,14 +263,16 @@ function auditEvidence(body,r,locateQuest){
   if(r.crafter)el('p',body,tr('quest.vanillaCrafter',r.crafter.output?label(r.crafter.output[0])+' ×'+r.crafter.output[1]:tr('findings.unverified')))
   if(r.process){
    el('p',body,tr('quest.sharedInputsQuantitiesForA'))
-   if(r.process.conditions.some(c=>c.oreRate))el('p',body,tr('quest.oreSmeltingShowsTheBase'))
+   for(const [key,note] of Object.entries(translatedTerms('conditionNotes'))){
+    if(r.process.conditions.some(c=>c[key]))el('p',body,note)
+   }
    const table=el('div',body,null,'processInputs')
    r.inputs.forEach((x,j)=>{
     const name=el('span',table,label(x))
     name.title=x
     r.process.amounts[j].forEach((n,i)=>{
      const role=r.process.roles[j][i]
-     el('span',table,'AB'[i]+' '+processQty(x,n)+(role==='input'?'':' · '+processRoles[role]))
+     el('span',table,'AB'[i]+' '+processQty(x,n)+(role==='input'?'':' · '+(processRoles[role]||role)))
     })
    })
   }else{
@@ -319,10 +321,12 @@ function auditEvidence(body,r,locateQuest){
 function showAudit(filter,kind,query=''){
  const rows=[...audit.active,...(audit.review||[]),...audit.ignored].filter(r=>!filter||r.quest===filter)
  const category=r=>r.rule||localRules[r.id]?'ignored':r.reviewReasons?.length?'review':r.kind
- const counts=Object.fromEntries(Object.keys(kinds).map(k=>[k,rows.filter(r=>category(r)===k).length]))
+ const categories={...kinds}
+ for(const row of rows){const name=category(row);if(name&&!Object.hasOwn(categories,name))categories[name]=name}
+ const counts=Object.fromEntries(Object.keys(categories).map(k=>[k,rows.filter(r=>category(r)===k).length]))
  const trades=(audit.stats.tradeChecks||[]).filter(r=>!filter||r.quest===filter)
  const indirect=(audit.stats.indirectTrades||[]).filter(r=>!filter||r.quest===filter||r.parent===filter)
- kind=kind||Object.keys(kinds).find(k=>counts[k])||'bypass'
+ kind=kind||Object.keys(categories).find(k=>counts[k])||'bypass'
  side.replaceChildren();side.scrollTop=0
  auditPage={filter,kind,query}
  btn(side,tr('quest.questDetails'),showQuest,'entry')
@@ -332,15 +336,13 @@ function showAudit(filter,kind,query=''){
  else el('p',head,tr('quest.prerequisitesCheckedSkippedYieldsParsed',audit.stats.testedEdges,audit.stats.skippedEdges,audit.coverage.parsed,audit.coverage.total))
  const tabs=el('div',head,null,'auditTabs')
  if(trades.length+indirect.length)btn(tabs,tr('quest.trades',trades.length+indirect.length),()=>showAudit(filter,'trade'),kind==='trade'?'active':'')
- for(const [k,text] of Object.entries(kinds)){
+ for(const [k,text] of Object.entries(categories)){
   if(filter&&!counts[k]&&kind!==k)continue
   btn(tabs,text+' '+counts[k],()=>showAudit(filter,k),k===kind?'active':'')
  }
- const advice={bypass:tr('quest.theStandardRouteUsesPrerequisite'),review:tr('quest.theseRoutesLackEvidenceThey'),
- conflict:tr('quest.theSameInputMayMatch'),
- cycle:tr('quest.expectedNetGainOverOne'),ratio:tr('quest.inputsAreNormalizedShownRecipes',audit.threshold),scenario:tr('quest.usesTheMachinesAndInputs'),ignored:tr('quest.localChoicesAffectOnlyThis')}
+ const advice=translatedTerms('auditHelp',audit.threshold)
  if(kind==='trade')return showTrades(head,trades,query,indirect)
- el('p',head,advice[kind])
+ if(advice[kind])el('p',head,advice[kind])
  const trial=audit.conflictImpact
  if(kind==='conflict'&&trial?.counts){
   const c=trial.counts
@@ -443,7 +445,7 @@ function showAudit(filter,kind,query=''){
   for(const r of shown){
    const card=el('details',list,null,'auditItem')
    const top=el('summary',card)
-   const badge=r.kind==='conflict'?(r.overlap==='exact'?tr('findings.identical'):tr('findings.partialOverlap')):r.factor?'× '+Number(r.factor.toPrecision(5)):r.reviewReasons?.length?tr('findings.needsReview'):kinds[r.kind]
+   const badge=r.kind==='conflict'?(r.overlap==='exact'?tr('findings.identical'):tr('findings.partialOverlap')):r.factor?'× '+Number(r.factor.toPrecision(5)):r.reviewReasons?.length?tr('findings.needsReview'):kinds[r.kind]||r.kind
    el('span',top,badge,'badge')
    el('b',top,r.process?[0,1].map(i=>processOutputs(r,i)).join(' / '):r.kind==='conflict'?r.outputs.map(([x,n])=>label(x)+' ×'+n).join(' / '):label(r.item))
    el('code',top,r.kind==='conflict'?r.domain:r.quest?questTitle(r.quest):r.item)
@@ -457,7 +459,7 @@ function showAudit(filter,kind,query=''){
     if(note)note.placeholder=tr('quest.reasonForAllowlistingOptional')
     btn(body,saved?tr('quest.removeFromLocalAllowlist'):tr('quest.addToLocalAllowlist'),()=>{
      if(saved)delete localRules[r.id]
-     else localRules[r.id]={id:r.id,reason:note.value.trim()||label(r.item)+' · '+kinds[r.kind]}
+     else localRules[r.id]={id:r.id,reason:note.value.trim()||label(r.item)+' · '+(kinds[r.kind]||r.kind)}
      try{localStorage.setItem(storedKey,JSON.stringify(localRules))}catch{}
      const scroll=side.scrollTop
      updateFlags();drawChapter();updateTransform();showAudit(filter,kind,input.value);side.scrollTop=scroll

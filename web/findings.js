@@ -246,7 +246,7 @@ function firstDetail(d,id,check){
   noteBox(d,tr('findings.lootTablesAndTemplates',evidenceText(scan.coverageLabel),info,scan.supplemented?tr('findings.sameRunIndexLookup'):''))
  }
  if(check.scanPath?.length>1){
-  const roles={machine:tr('findings.machine'),tool:tr('findings.tool'),input:tr('resource.input'),travel:tr('findings.dimensionEntry')}
+  const roles=translatedTerms('pathRoles')
   fold(d,tr('findings.traceForThisRun',check.scanPath.map(s=>label(s.item)).join(' → ')),p=>{
    el('p',p,tr('findings.oneShortestTraceIsShown'))
    for(const s of check.scanPath){
@@ -305,7 +305,7 @@ function reportFirst(box){
  }
  const upgrades=health.upgradeTrials||[]
  if(upgrades.length)noteBox(box,tr('findings.inPlaceUpgradeTrialsTested',upgrades.length,upgrades.filter(r=>r.verified).length))
- const names={UNRESOLVED:tr('findings.unverified'),ESCAPABLE:tr('findings.reachableInGraph'),UNSUPPORTED:tr('findings.sourceNotCovered'),BLOCKED:tr('findings.knownRoutesBlocked')}
+ const names=translatedTerms('firstCheck')
  findingList(box,firstCopies.map(([id,r])=>({
   id,item:id,title:label(id),note:id,category:r.removed?.length?tr('status.removed'):r.upgradeTrials?.length?tr('findings.inPlaceUpgrade'):names[r.status]||r.status,
   state:evidenceText(r.sourceScan?.label),stateTone:r.sourceScan?.status==='BLOCKED'?'danger':['INCOMPLETE','UNSCANNED'].includes(r.sourceScan?.status)?'warn':'',
@@ -314,8 +314,7 @@ function reportFirst(box){
   draw:d=>firstDetail(d,id,r)
  })),{empty:tr('findings.noFirstSourceChecksImported'),facet:tr('findings.scanOutcome'),placeholder:tr('findings.searchItemsRecipesDimensionsOr')})
 }
-const evidenceNames=translatedMap(()=>({empty_output:tr('findings.observedEmptyOutput'),quantity:tr('findings.quantityMismatch'),energy:tr('findings.energyMismatch'),sample_match:tr('findings.sampleMatched'),
- display:tr('findings.displayDifference'),internal_id:tr('findings.internalId'),empty_tag:tr('findings.requiredTagIsEmpty'),no_match:tr('findings.sampleDidNotMatch'),material_probe:tr('findings.materialTest'),upgrade_probe:tr('findings.upgradeTest')}))
+const evidenceNames=vocabulary('evidenceNames')
 function compareFields(box,left,right){
  const pair=el('div',box,null,'compareFields')
  for(const [k,v] of [[tr('graph.static'),left],[tr('graph.runtime'),right]]){
@@ -357,7 +356,7 @@ function reportRuntime(box){
   for(const entry of diff[key]){
    const id=entry.id||entry,info=diff.reconciliation?.[id]
    const out=R[id]?.[2]?.[0]
-   const category=evidenceNames[info?.status]||kind
+   const category=evidenceNames[info?.status]||info?.status||kind
    rows.push({id,item:out,title:out?label(out)+' · '+(entry.fields?.join(' / ')||kind):id,
     note:display().runtimeNotes?.[id]||evidenceText(info?.note||entry.reason)||id,category,badge:kind===tr('findings.cannotVerify')?kind+' · '+category:category,
     state:evidenceText(info?.resolutionLabel),stateTone:info?.resolution==='blocked'?'danger':info?.resolution==='review'?'warn':'',
@@ -444,7 +443,7 @@ function reportPaired(box){
 }
 function reportAudit(box,key){
  if(!audit){noteBox(box,tr('findings.noAuditDataImported'));return}
- const probeLabel={CONFIRMED:tr('findings.defaultMatch'),PARTIAL:tr('findings.testedOverlap'),MATCHED:tr('findings.machineInputMatch'),UNVERIFIED:tr('findings.unverified')}
+ const probeLabel=translatedTerms('probeStatus')
  const status=r=>probeLabel[r.probe?.status]||(r.overlap==='exact'?tr('findings.identical'):tr('findings.partialOverlap'))
  const reviewIds=new Set(audit.review?.map(r=>r.id))
  const results=key==='conflict'?conflicts:key==='yield'?[...gains,...ratios]:questFindings
@@ -520,7 +519,7 @@ function reportCoverage(box){
    if(delta.types.length)rawEvidence(p,delta.types,tr('findings.recipeTypesWithCountChanges',delta.types.length))
    if(!delta.details)noteBox(p,tr('findings.thisOlderReferenceContainsType'))
    for(const [kind,r] of Object.entries(delta.details||{})){
-    const label={issues:tr('findings.partiallyParsedRecipes'),inputs:tr('findings.inputSlotsWithNoCandidates'),machines:tr('findings.activeRecipesWithUnknownMachines')}[kind]
+    const label=translatedTerms('coverage')[kind]
     el('p',p,tr('findings.addedRemovedChanged',label,r.before,r.total,r.added.length,r.removed.length,r.changed.length))
     for(const [key,text] of [['added',tr('report.added')],['removed',tr('report.removed')],['changed',tr('findings.changed')]]){
      if(r[key].length)fold(p,text+' · '+r[key].length,d=>pageList(d,r[key],entry=>{

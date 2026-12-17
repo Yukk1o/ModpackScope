@@ -13,6 +13,8 @@ CONFLICT_MACHINE = MachineProbe(
 
 
 def describe(out):
+    out.term("processKeys", "tier", "等级", "Tier")
+    out.term("processKeys", "priority", "优先级", "Priority")
     out.machine_test(CONFLICT_MACHINE.method, label=(CONFLICT_MACHINE.label, "First match in the runtime index"),
                      run=("空仓加工 {ticks} tick", "Empty-buffer processing · {ticks} ticks"),
                      setup=("临时连接输入、输出和能源接口，未搭建完整结构",

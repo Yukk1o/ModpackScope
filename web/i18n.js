@@ -11,7 +11,13 @@ function tr(key,...values){
  const text=messages[uiLanguage][key]??messages.zh_cn[key]??key
  return text.replace(/\{(\d+)\}/g,(_,index)=>String(values[index]??''))
 }
-function translatedMap(make){
+function translatedTerms(group,...args){
+ const labels=Object.create(null)
+ for(const [key,title] of Object.entries(reportData.vocabulary.groups[group]||{}))labels[key]=tr(title,...args)
+ return Object.assign(labels,reportData.display?.[uiLanguage]?.terms?.[group])
+}
+function vocabulary(group){return localized(()=>translatedTerms(group))}
+function localized(make){
  const current=make()
  refreshMessages.push(()=>Object.assign(current,make()))
  return current
@@ -55,6 +61,7 @@ function changeLanguage(lang){
  const state=branchState(),scroll=reportMain.scrollTop
  const section=reportPages.get(activeReport)?.body
  const query=section?.querySelector('.reportSearch')?.value
+ const filters=[...section?.querySelectorAll('.findingTools select')||[]].map(el=>el.selectedIndex)
  const opened=new Set([...section?.querySelectorAll('.finding[open]')||[]].map(d=>d.dataset.id))
  localizeTemplate()
  for(const refresh of refreshMessages)refresh()
@@ -70,7 +77,10 @@ function changeLanguage(lang){
  invalidateReport()
  if(activeScreen==='report'){
   const body=reportPages.get(activeReport).body,filter=body.querySelector('.reportSearch')
-  if(filter&&query){filter.value=query;filter.oninput()}
+  body.querySelectorAll('.findingTools select').forEach((el,i)=>{
+   if(filters[i]>0&&el.options.length>filters[i])el.selectedIndex=filters[i]
+  })
+  if(filter&&(query||filters.some(Boolean))){filter.value=query||'';filter.oninput()}
   for(const row of body.querySelectorAll('.finding'))if(opened.has(row.dataset.id))row.open=true
   reportMain.scrollTop=scroll
  }

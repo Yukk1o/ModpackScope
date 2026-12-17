@@ -1,5 +1,6 @@
 """Forestry 3.0.0-alpha9. Wild drops, breeding and normal products are distinct paths."""
 from collections import Counter
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -11,6 +12,35 @@ from recipe_graph.paths import DATA_DIR
 from recipe_graph.sources.spawns import biome_index
 
 CACHE = DATA_DIR / "forestry.json"
+
+
+NAME_PREFIXES = ("allele.forestry.bee_species", "allele.forestry.tree_species", "allele.forestry.butterfly_species")
+
+
+@lru_cache(maxsize=1)
+def wood_names():
+    return json.loads(Path(__file__).with_name("names.json").read_text("utf8"))
+
+
+def translate_name(table, key, lang):
+    for prefix in NAME_PREFIXES:
+        if name := table.get(prefix + "." + key):
+            return name
+    words = wood_names().get(lang)
+    if not words:
+        return
+    # Longer suffixes must win over sign and boat. Both modifier orders occur in resource packs.
+    for suffix in sorted(words["wood"], key=len, reverse=True):
+        if not key.endswith("_" + suffix):
+            continue
+        tree = key[:-(len(suffix) + 1)]
+        flags = {"fireproof": "", "stripped": ""}
+        while (tail := tree.rpartition("_")[2]) in flags and not flags[tail] and "_" in tree:
+            tree = tree.rpartition("_")[0]
+            flags[tail] = words[tail]
+        name = table.get("allele.forestry.tree_species." + tree) or words["trees"].get(tree)
+        if name:
+            return words["pattern"].format(tree=name, wood=words["wood"][suffix], **flags)
 
 
 def describe(out):

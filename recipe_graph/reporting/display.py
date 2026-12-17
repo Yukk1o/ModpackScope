@@ -43,7 +43,7 @@ class Display:
             for slot in slots:
                 self._collect(slot[0])
                 self._collect(slot[1])
-        self.text = {lang: dict(labels={}, processes={}, roles={}, slotHints={}, buildings={}, machineTests={},
+        self.text = {lang: dict(terms={}, labels={}, processes={}, roles={}, slotHints={}, buildings={}, machineTests={},
                                 details={}, runtimeNotes={}, summary=[], special=[], probes=[], coverage=[])
                      for lang in LANGUAGES}
 
@@ -58,6 +58,10 @@ class Display:
     @staticmethod
     def ref(key):
         return {"ref": key}
+
+    def term(self, group, key, zh, en):
+        for lang, text in zip(LANGUAGES, (zh, en)):
+            self.text[lang]["terms"].setdefault(group, {})[key] = text
 
     def name(self, key, zh, en):
         for lang, text in zip(LANGUAGES, (zh, en)):

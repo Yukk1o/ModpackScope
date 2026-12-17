@@ -2,9 +2,10 @@
 // the browser version. Input is a list of local files, never a script or URL.
 const fs=require('node:fs')
 const {inflateRawSync}=require('node:zlib')
+const {assetTypes}=require('../recipe_graph/reporting/vocabulary.json')
 const typeNames=Object.fromEntries(['zh_cn','en_us'].map(lang=>{
  const messages=require(`../web/i18n/${lang}.json`)
- return [lang,{fluid:messages['assets.type.fluid'],chemical:messages['assets.type.chemical']}]
+ return [lang,Object.fromEntries(Object.entries(assetTypes).map(([key,title])=>[key,messages[title]]))]
 }))
 const {load,wanted}=require('../web/asset_index.js')((input,size)=>inflateRawSync(input,{maxOutputLength:Math.max(1,size)}),typeNames)
 

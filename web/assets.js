@@ -137,7 +137,8 @@ function loadSelectedAssets(){
    activateAssets(a)
    stopAssetWorker(tr('assets.assetsLoadedGraphsAndReports'))
   }
-  const typeNames=Object.fromEntries(Object.entries(messages).map(([lang,m])=>[lang,{fluid:m['assets.type.fluid'],chemical:m['assets.type.chemical']}]))
+  const typeNames=Object.fromEntries(Object.entries(messages).map(([lang,m])=>[lang,
+   Object.fromEntries(Object.entries(reportData.vocabulary.assetTypes).map(([key,title])=>[key,m[title]]))]))
   worker.postMessage({typeNames,files:assetSelection.flatMap(s=>s.files),requested:assetIndex.wanted(data),version:reportData.minecraft})
  }catch(e){fail(e.message)}
 }

@@ -21,22 +21,18 @@ const pendingDrops=reportData.drops?.pending||[]
 const dropBlock=reportData.drops?.strict&&pendingDrops.length>0
 const reportBlocked=gate?.blocked||dropBlock
 const reportStatus=()=>reportBlocked?tr('gate.blocked'):gate?tr('gate.passed'):tr('gate.notRun')
-const reportIndex=translatedMap(()=>({
- overview:[tr('nav.overview'),'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
- cycles:[tr('nav.cycles'),'M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6 M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6',qr?.cycleGate?cycles.length+(gate?.questCycles?.length||0):null],
- target:[tr('nav.targets'),'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18 M12 16a4 4 0 1 1 0-8 4 4 0 1 1 0 8',targets.length],
- first:[tr('nav.firstSources'),'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10',firstCopies.length],
- runtime:[tr('nav.recipeDiff'),'M3 7h17l-4-4 M21 17H4l4 4',diff?.status==='compared'?rawCount:null],
- paired:[tr('nav.graphDiff'),'M3 4h7v16H3z M14 4h7v16h-7z'],
- conflict:[tr('nav.conflicts'),'M3 6h3c5 0 6 12 12 12h3l-3-3 M3 18h3c5 0 6-12 12-12h3l-3 3',conflicts.length],
- yield:[tr('nav.yields'),'M4 20V4 M4 20h16 M8 15l5-6 3 3 5-7',ratios.length+gains.length],
- quest:[tr('nav.bypasses'),'M6 3h12v18H6z M9 9l2 2 4-5 M9 16h6',questFindings.length],
- coverage:[tr('nav.coverage'),'M10 18a8 8 0 1 1 0-16 8 8 0 1 1 0 16 M16 16l6 6'],
- world:[tr('nav.world'),'M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0 M3 12h18 M12 3q-8 9 0 18 8-9 0-18'],
- trial:[tr('nav.trials'),'M7 3h10 M9 3v7L3 20h18l-6-10V3 M7 14h10']
-}))
-const sectionFor=kind=>({dependency:'cycles',quest_cycle:'cycles',cycle:'yield',ratio:'yield',
- confirmed:'conflict',bypass:'quest',review:'quest',scenario:'quest',unsupported:'coverage'})[kind]||kind
+const reportCounts={
+ cycles:qr?.cycleGate?cycles.length+(gate?.questCycles?.length||0):null,
+ target:targets.length,
+ first:firstCopies.length,
+ runtime:diff?.status==='compared'?rawCount:null,
+ conflict:conflicts.length,
+ yield:ratios.length+gains.length,
+ quest:questFindings.length
+}
+const pagesAvailable=reportData.vocabulary.pages.filter(p=>!p.requires||data[p.requires])
+const reportIndex=localized(()=>Object.fromEntries(pagesAvailable.map(p=>[p.id,[tr(p.title),p.icon,reportCounts[p.id]]])))
+const sectionFor=kind=>reportData.vocabulary.sections[kind]||kind
 const fmt=n=>Number(n).toLocaleString(document.documentElement.lang)
 let activeReport='overview',activeScreen='recipes',questReturn='recipes',readingHash=false
 const screens={recipes:['graphHeader','recipeMap'],quests:['questHeader','questMap'],report:['report','reportMain']}
@@ -142,11 +138,9 @@ function initReport(refresh=false){
  entry(reportIndex.overview,()=>reportPage('overview')).dataset.page='overview'
  entry([tr('nav.recipeGraph'),'M3 3h6v6H3z M3 15h6v6H3z M15 9h6v6h-6z M9 6h3v12H9 M12 12h3'],()=>showScreen('recipes')).dataset.screen='recipes'
  if(qKeys.length)entry([tr('nav.questGraph'),'M5 3h6v6H5z M3 15h6v6H3z M15 15h6v6h-6z M8 9v3h10v3 M8 12H6v3'],()=>questDialog()).dataset.screen='quests'
- for(const key of Object.keys(reportIndex)){
+ for(const {id:key,heading} of pagesAvailable){
   if(key==='overview')continue
-  if(!qr&&['quest','first','conflict','yield'].includes(key))continue
-  if(!data.health&&['target','trial'].includes(key))continue
-  if(['cycles','runtime','coverage'].includes(key))el('small',nav,{cycles:tr('report.results'),runtime:tr('report.comparisonsAndAudits'),coverage:tr('report.sourceEvidence')}[key])
+  if(heading)el('small',nav,tr(heading))
   entry(reportIndex[key],()=>reportPage(key)).dataset.page=key
  }
  $('health').classList.toggle('hasBlock',!!reportBlocked)
@@ -200,7 +194,7 @@ function trendRow(tbody,kind,title,trend){
  box.colSpan=6
  const section=sectionFor(kind)
  const ids={current:[...delta.added,...delta.retained],...delta,blocking:trend.blocking[kind]||[]}
- const names={current:tr('report.current'),added:tr('report.added'),retained:tr('report.retained'),removed:tr('report.removed'),blocking:tr('report.blocking')}
+ const names=translatedTerms('trend')
  const jump=id=>reportPage(section,kind==='runtime'?id.slice(id.indexOf('/')+1):id)
  let opened
  function toggle(button,key){

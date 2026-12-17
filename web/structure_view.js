@@ -1,4 +1,3 @@
-const buildings=data.structures||{}
 function buildingList(){
  const panel=$('options')
  panel.replaceChildren()

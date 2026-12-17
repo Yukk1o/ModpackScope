@@ -171,7 +171,7 @@ function indexTerms(){
   for(const member of members)keywords.get(member)?.push(tag,'#'+key,key)
  }
 }
-const modes=translatedMap(()=>({graph:tr('graph.standardLenient'),earlybefore:tr('graph.earlyBefore'),earlyafter:tr('graph.earlyAfter'),earlyclean:tr('graph.earlyNoMobs'),fullbefore:tr('graph.allStagesBefore'),fullafter:tr('graph.allStagesAfter'),fullclean:tr('graph.allStagesNoMobs')}))
+const modes=vocabulary('modes')
 const qr=data.questReport, book=qr?.book.quests||{},checks={}
 const questTitle=id=>book[id]?.title||book[id]?.tasks.map(t=>label(t.item||t.type)).join(' / ')||id
 __QUEST_JS__
@@ -181,7 +181,7 @@ if(qr){
   c.allowed=new Set(c.allowed);checks[k]=c;modes[k]=c.rule.name;data.views[k]=c.available
  })
 }
-for(const key in data.views)$('view').add(new Option(modes[key],key))
+for(const key in data.views)$('view').add(new Option(modes[key]||key,key))
 $('view').value=cfg?'earlyafter':'graph'
 let focusId=cfg?.targets?.[0]||(all.has('minecraft:iron_ingot')?'minecraft:iron_ingot':resources[0]||tr('graph.noResources')),tab=0,selected=null,stack=[],routes,mode,early
 function el(tag,parent,txt,cls){const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;parent.append(n);return n}
@@ -213,6 +213,7 @@ __FINDINGS_JS__
 __EVIDENCE_JS__
 __ASSET_INDEX_JS__
 __ASSETS_JS__
+const buildings=data.structures||{}
 __STRUCTURE_JS__
 function slotsOf(id,view=mode){
  const slots=R[id][1].map(([alts,raw,count,unit,machine,tool])=>({alts,raw,count,unit,machine,tool}))
@@ -434,7 +435,7 @@ function draw(state){
     if(file)el('code',info,file)
    }
   }
-  else if(type==='recipe_graph:build')showStructure(detail,selected.slice(7))
+  else if(type==='recipe_graph:build'&&buildings[selected.slice(7)])showStructure(detail,selected.slice(7))
   else {el('p',detail,selected);el('p',detail,type)}
   for(const [index,gap] of Object.entries(data.health?.inputGaps?.[selected]||{})){
    el('p',detail,tr('graph.inputSlot',index,[gap.triageLabel,gap.label].filter(Boolean).join(' · ')),'bad')
@@ -480,7 +481,7 @@ function draw(state){
    else if(s.machine&&s.alts.length>1)btn(detail,role+' · '+label(a),()=>choose(tr('graph.machineOptions'),s.alts))
    else if(s.machine)resourceRow(detail,a,{title:(s.alts.some(has)?tr('graph.machine'):tr('graph.missingMachineLabel'))+label(a),view:mode})
    else if(s.alts.length>1&&type!=='recipe_graph:build')btn(detail,role+' · '+s.raw.slice(0,2).map(named).join(' / '),()=>choose(role,s.alts))
-   if(!s.alts.length&&!buildings[selected.slice(7)]?.disabled)el('p',detail,tr('graph.unresolved',s.raw.join(' / ')))
+   if(!s.alts.length&&!(type==='recipe_graph:build'&&buildings[selected.slice(7)]?.disabled))el('p',detail,tr('graph.unresolved',s.raw.join(' / ')))
   }
   for(const id of outs)outputs.push({id,role:outputRole(selected,id)})
  }
