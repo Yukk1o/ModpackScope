@@ -1,0 +1,21 @@
+<dialog id="assetsDialog" aria-labelledby="assetsTitle">
+ <div class="row"><h2 id="assetsTitle" class="fill" data-i18n="assets.localGameAssets"></h2><button id="assetsClose" data-i18n="common.close"></button></div>
+ <p data-i18n="assets.selectTheInstanceFolderContaining"></p>
+ <div id="assetsSummary"></div>
+ <div class="assetControls">
+  <button id="chooseFolder" data-i18n="assets.chooseGameFolder"></button>
+  <button id="chooseFiles" data-i18n="assets.addJarZip"></button>
+  <input hidden type="file" id="gameFolder" webkitdirectory multiple>
+  <input hidden type="file" id="gameFiles" accept=".jar,.zip" multiple>
+ </div>
+ <div id="assetsSelection"></div>
+ <div id="assetsProgress" role="status" aria-live="polite"></div>
+ <div class="assetControls"><button id="applyAssets" disabled data-i18n="assets.loadAssets"></button><button id="cancelAssets" hidden data-i18n="assets.cancelLoading"></button><button id="resetAssets" data-i18n="assets.restoreDefaults"></button></div>
+ <button id="saveAssets" disabled data-i18n="assets.saveAnHtmlCopyWith"></button>
+ <p data-i18n="assets.filesStayOnThisDevice"></p>
+ <details><summary data-i18n="assets.supportedResourcesAndLimitations"></summary>
+  <p data-i18n="assets.readsItemModelsBlockTextures"></p>
+  <p data-i18n="assets.aResourcePackZipMust"></p>
+  <p data-i18n="assets.ifYourBrowserCannotRead"></p>
+ </details>
+</dialog>

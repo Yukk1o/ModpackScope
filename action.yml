@@ -1,0 +1,82 @@
+name: ModpackScope
+description: Analyze Minecraft modpack progression, publish offline reports and check regressions.
+author: Yukk1o
+branding:
+  icon: git-branch
+  color: green
+inputs:
+  profile:
+    description: Path to the consuming project's profile JSON, relative to its checkout.
+    required: true
+  stage:
+    description: Use static analysis or run a temporary Linux server with runtime.
+    default: static
+  eula-accepted:
+    description: Set to true only after accepting the Minecraft EULA for this server.
+    default: 'false'
+  gate-mode:
+    description: strict or incremental.
+    default: strict
+  baseline:
+    description: Reference folder. Runtime requires the static and live subfolders.
+  baseline-run:
+    description: Label for the selected reference.
+  previous:
+    description: Previous report directory for trends only.
+  previous-run:
+    description: Label for the previous report.
+  adapter:
+    description: Explicit trusted adapter package directory in the checkout.
+  out:
+    description: New or empty output directory in the checkout.
+    default: modpackscope-out
+  artifact-name:
+    description: Artifact name. Set to an empty string to handle uploads in the caller.
+    default: modpackscope
+outputs:
+  report:
+    description: Absolute path to the primary offline HTML report.
+    value: ${{ steps.scan.outputs.report }}
+  gate:
+    description: Primary gate.json path. Check both gates for runtime.
+    value: ${{ steps.scan.outputs.gate }}
+  exit-code:
+    description: Return code of the analysis command.
+    value: ${{ steps.scan.outputs.exit-code }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.12'
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '22'
+        package-manager-cache: false
+    - if: ${{ inputs.stage == 'runtime' && inputs.eula-accepted == 'true' && !startsWith(github.event_name, 'pull_request') }}
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: '21'
+    - name: Analyze pack and write reports
+      id: scan
+      shell: bash
+      env:
+        SCOPE_PROFILE: ${{ inputs.profile }}
+        SCOPE_STAGE: ${{ inputs.stage }}
+        SCOPE_EULA: ${{ inputs.eula-accepted }}
+        SCOPE_MODE: ${{ inputs.gate-mode }}
+        SCOPE_BASELINE: ${{ inputs.baseline }}
+        SCOPE_BASELINE_RUN: ${{ inputs.baseline-run }}
+        SCOPE_PREVIOUS: ${{ inputs.previous }}
+        SCOPE_PREVIOUS_RUN: ${{ inputs.previous-run }}
+        SCOPE_ADAPTER: ${{ inputs.adapter }}
+        SCOPE_OUT: ${{ inputs.out }}
+      run: python -I "$GITHUB_ACTION_PATH/scripts/action.py"
+    - name: Save analysis even when the gate blocks
+      if: ${{ always() && inputs.artifact-name != '' && steps.scan.outputs.folder != '' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.scan.outputs.folder }}
+        if-no-files-found: warn

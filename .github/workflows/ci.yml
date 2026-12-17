@@ -1,0 +1,78 @@
+name: ModpackScope
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths-ignore:
+      - 'community/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: '3.11' }
+          - { os: ubuntu-latest, python: '3.12' }
+          - { os: windows-latest, python: '3.12' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Include optional MCP integration in one job
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: python -m pip install -r requirements-mcp.txt
+      - run: python -m unittest discover -s .
+      - name: Install and discover the example distribution
+        run: |
+          python -m pip install --no-deps ./examples/press-plugin
+          python modpackscope.py plugins lock --extension demo_press --out plugins.lock.json
+          python modpackscope.py plugins check plugins.lock.json
+
+  examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: first
+        with:
+          profile: examples/minimal/profile.json
+      - name: Compare an intentionally broken recipe with the first report
+        uses: ./
+        id: broken
+        continue-on-error: true
+        with:
+          profile: examples/failing.json
+          out: out/broken
+          artifact-name: modpackscope-cycle
+          gate-mode: incremental
+          baseline: modpackscope-out
+      - name: Require the expected gate result and a queryable offline report
+        if: always()
+        env:
+          GOOD: ${{ steps.first.outcome }}
+          BROKEN: ${{ steps.broken.outcome }}
+        run: |
+          test "$GOOD" = success
+          test "$BROKEN" = failure
+          python -c 'import json; g=json.load(open("out/broken/gate.json")); assert g["exitCode"]==5 and g["blocking"]["dependency"] and g["blocking"]["target"]==["demo:workbench"]'
+          python modpackscope.py query trace demo:workbench --out out/broken/index.html
