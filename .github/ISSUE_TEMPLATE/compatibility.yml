@@ -1,0 +1,26 @@
+name: 兼容性或判定问题
+description: 提供一条可复现的配方、任务或来源证据
+body:
+  - type: markdown
+    attributes:
+      value: 请移除凭据、本机路径、存档和不能再分发的游戏内容。
+  - type: input
+    id: versions
+    attributes:
+      label: 引擎、平台和相关模组版本
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 最小复现步骤
+      description: 给出命令、资源 ID 和必要的配方片段，标明静态或运行时。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 预期与实际结果
+      description: 第一件物品如何取得？哪些机器、维度或操作条件已经验证？
+    validations:
+      required: true
