@@ -317,7 +317,9 @@
     })
   }
   globalThis.NetworkEvents = noopEventGroup()
-  globalThis.MMCREvents = noopEventGroup()
+  for (const group of INPUT.passiveEvents || []) {
+    if (/^[A-Za-z_][A-Za-z0-9_]*Events$/.test(group) && !(group in globalThis)) globalThis[group] = noopEventGroup()
+  }
   globalThis.HtrEvents = noopEventGroup()
   globalThis.WorldgenEvents = noopEventGroup()
   globalThis.ImplosionEvents = noopEventGroup()

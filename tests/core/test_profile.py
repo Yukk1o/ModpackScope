@@ -16,7 +16,7 @@ class ProfileTests(unittest.TestCase):
     def test_no_implicit_pack_rules(self):
         rules, probe = resolve({})
         self.assertIsNone(probe)
-        self.assertFalse(rules.energy_pools or rules.defaults or rules.compat or rules.mirror)
+        self.assertFalse(rules.extension_options or rules.defaults or rules.compat or rules.mirror)
         with self.assertRaises(ValueError):
             resolve({"interactionProbe": "missing"})
         with self.assertRaises(ValueError):

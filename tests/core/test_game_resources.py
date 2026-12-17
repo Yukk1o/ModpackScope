@@ -113,7 +113,7 @@ class ResourceTests(unittest.TestCase):
         self.assertNotIn("test:first", result["icons"])
         self.assertEqual(result["names"]["zh_cn"]["minecraft:iron_ingot"], "铁锭")
         self.assertEqual(result["names"]["en_us"]["minecraft:iron_ingot"], "Iron")
-        self.assertEqual(result["issues"]["客户端版本不匹配"], 1)
+        self.assertEqual(result["issues"]["assetIndex.version"], 1)
 
     def test_fluid_metadata_particle_model_and_numeric_texture_slots(self):
         self.write("assets/test/models/item/item.json", {"textures": {"0": "test:block/panel"}})

@@ -9,7 +9,7 @@ import re
 import zipfile
 
 from recipe_graph.sources.spawns import biome_index, ingest, merge_world_tag, world_members
-from recipe_graph.graph.structures import read_nbt
+from recipe_graph.artifacts.nbt import read_nbt
 from recipe_graph.sources.world_sources import modifiers
 from recipe_graph.extensions import for_type
 

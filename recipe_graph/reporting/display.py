@@ -43,7 +43,8 @@ class Display:
             for slot in slots:
                 self._collect(slot[0])
                 self._collect(slot[1])
-        self.text = {lang: dict(labels={}, processes={}, roles={}, details={}, summary=[], special=[], probes=[], coverage=[])
+        self.text = {lang: dict(labels={}, processes={}, roles={}, slotHints={}, buildings={}, machineTests={},
+                                details={}, runtimeNotes={}, summary=[], special=[], probes=[], coverage=[])
                      for lang in LANGUAGES}
 
     def _collect(self, ids):
@@ -66,12 +67,28 @@ class Display:
         for lang, text in zip(LANGUAGES, (zh, en)):
             self.text[lang]["roles"][key] = text
 
+    def slot_hint(self, key, zh, en):
+        for lang, text in zip(LANGUAGES, (zh, en)):
+            self.text[lang]["slotHints"][key] = text
+
+    def building(self, key, zh, en, *, warning=False):
+        for lang, value in zip(LANGUAGES, (zh, en)):
+            self.text[lang]["buildings"].setdefault(key, []).append(dict(text=value, warning=warning))
+
+    def machine_test(self, method, *, label, run, setup=(None, None)):
+        for lang, title, result, note in zip(LANGUAGES, label, run, setup, strict=True):
+            self.text[lang]["machineTests"][method] = dict(label=title, run=result, setup=note)
+
     def process(self, kind, **fields):
         for field, pair in fields.items():
             if field not in FIELDS or len(pair) != 2:
                 raise ValueError(f"无效的工艺展示字段 {kind} / {field}")
             for lang, value in zip(LANGUAGES, pair):
                 self.text[lang]["processes"].setdefault(kind, {})[field] = value
+
+    def runtime_note(self, rid, zh, en):
+        for lang, text in zip(LANGUAGES, (zh, en)):
+            self.text[lang]["runtimeNotes"][rid] = text
 
     def detail(self, rid, zh, en, *, code=None):
         for lang, value in zip(LANGUAGES, (zh, en)):

@@ -18,8 +18,7 @@ class Adapter:
     legacy_recipes: frozenset = frozenset()
     defaults: dict = field(default_factory=dict)
     mirror: re.Pattern | None = None
-    fluid_ports: set = field(default_factory=set)
-    energy_pools: set = field(default_factory=set)
+    extension_options: dict = field(default_factory=dict)
     rings: set = field(default_factory=set)
     creatures: str | None = None
     probes: dict[str, ModuleType] = field(default_factory=dict)

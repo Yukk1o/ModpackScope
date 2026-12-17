@@ -22,7 +22,7 @@ class PluginTests(unittest.TestCase):
         self.write("press_extension.py", "from pathlib import Path\nPath('marker').touch()\n" +
                    (TOOL_DIR / "examples/press-plugin/demo_press/__init__.py").read_text("utf8"))
         self.write("demo_adapter.py", "from recipe_graph.adapters import Adapter\n"
-                   "PACK_ID='sample'\nPLUGIN_API=1\nRULES=Adapter(energy_pools={'sample:energy'})")
+                   "PACK_ID='sample'\nPLUGIN_API=1\nRULES=Adapter(extension_options={'demo':{'sources':{'sample:energy'}}})")
         self.dist("recipe_demo", "demo_press = press_extension")
 
     def write(self, name, content):
@@ -63,7 +63,7 @@ from recipe_graph.reporting.display import build
 assert 'demo_press:press' not in build({'health':{'extensions':['demo_press']}})['zh_cn']['labels']
 assert not infer_codecs([{'type':'demo_press:press'}])""")
         self.write("profile.json", '{"adapter":"sample"}')
-        self.call("-c", "from recipe_graph.adapters import ACTIVE; assert 'sample:energy' in ACTIVE.energy_pools")
+        self.call("-c", "from recipe_graph.adapters import ACTIVE; assert 'sample:energy' in ACTIVE.extension_options['demo']['sources']")
         self.assertFalse((self.root / "marker").exists())
         self.call("-c", """from recipe_graph.extensions import load, activate
 from pathlib import Path

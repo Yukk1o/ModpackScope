@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from recipe_graph.graph.balance_shapes import shaped, shapeless
+from recipe_graph.graph.structures import StructureUse
 from .codec import codec, compare_payloads
 
 
@@ -14,6 +17,12 @@ STRUCTURE_NAMES = dict(zip(
     "合金窑 电弧炉 装配机 自动工作台 高炉 灌装机 斗轮 区块加载器 焦炉 粉碎机 柴油发电机 采掘机 完整采掘机 发酵机 改良高炉 避雷针 金属冲压机 混合机 无线电塔 精炼厂 锯木机 储罐 置物架 筒仓 榨油机".split(), strict=True))
 
 
+def structure_templates(jar, template):
+    for name in jar.namelist():
+        if name.startswith("data/immersiveengineering/structure/multiblocks/") and name.endswith(".nbt"):
+            yield Path(name).stem, template(jar.read(name))
+
+
 def structures(result, CACHE, KUBE, template):
     import json
     templates = json.loads(CACHE.read_text("utf8"))
@@ -23,9 +32,35 @@ def structures(result, CACHE, KUBE, template):
         if file.exists():
             layers = template(file.read_bytes())
         result["immersiveengineering:" + name] = {
-            "name": STRUCTURE_NAMES.get(name, name),
             "layers": layers, "source": "KubeJS NBT" if file.exists() else "IE NBT",
             "tools": ["immersiveengineering:hammer"]}
+
+
+def structure_parts(info, products):
+    if "minecraft:bedrock" in info["parts"]:
+        info.update(disabled=True, alternatives={"minecraft:bedrock": []})
+
+
+def structure_use(row, record, structures, products):
+    key = row["type"]
+    if key == "immersiveengineering:arc_furnace":
+        key = "immersiveengineering:arcfurnace"
+    if key not in structures:
+        return
+    alternatives = ("immersiveengineering:improved_blast_furnace",) if key == "immersiveengineering:blast_furnace" else ()
+    return StructureUse(key, alternatives)
+
+
+def describe(out):
+    for key, info in out.data.get("structures", {}).items():
+        namespace, _, name = key.partition(":")
+        if namespace != "immersiveengineering":
+            continue
+        english = {"arcfurnace": "Arc Furnace", "excavator_full": "Full Excavator"}.get(name, name.replace("_", " ").title())
+        out.name(key, STRUCTURE_NAMES.get(name, english), english)
+        if info.get("disabled") and "minecraft:bedrock" in info.get("parts", {}):
+            out.building(key, "结构覆盖含基岩，按生存模式禁用。",
+                         "The template contains bedrock and is treated as disabled in survival.", warning=True)
 
 
 ORE_JAR = "ImmersiveEngineering-1.21.1-12.4.2-194.jar"

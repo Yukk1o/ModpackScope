@@ -241,17 +241,17 @@ function auditEvidence(body,r,locateQuest){
   if(r.tagOutput)el('p',body,tr('quest.checkTheActualItemId'),'qWarn')
  }else if(r.kind==='conflict'){
   if(r.probe){
-   const obs=r.probe
+   const obs=r.probe,probeText=display().machineTests?.[obs.method]
    if(obs.status==='UNVERIFIED')el('p',body,tr('quest.unverified',obs.reason),'qWarn')
    else if(obs.status==='MATCHED'){
-    el('p',body,tr('quest.serverInputMatches',obs.matches.length,obs.reason))
+    el('p',body,tr('quest.serverInputMatches',obs.matches.length,probeText?.label||evidenceText(obs.reason)))
     el('code',body,obs.first)
     const test=obs.execution
     if(test?.cold){
      const run=test.cold
      const product=run.outputs.map(([x,n])=>label(x)+' ×'+n).join(' + ')
-     el('p',body,(test.mode==='plan'?tr('quest.mmcrSingleRunBalanceSimulation'):tr('quest.mbd2EmptyBufferProcessingTicks',run.ticks))+' · '+product)
-     if(test.ports)el('p',body,tr('quest.temporaryInputOutputAndEnergy'))
+     el('p',body,(probeText?.run?.replace('{ticks}',String(run.ticks??'—'))||tr('quest.probeOutput'))+' · '+product)
+     if(test.ports&&probeText?.setup)el('p',body,probeText.setup)
      if(!r.recipes.includes(run.id))el('p',body,tr('quest.theEmptyBufferSelectedA'),'qWarn')
      if(test.seeded.length)el('p',body,tr('quest.theProbeCouldSwitchOutputs'),'qWarn')
      else el('p',body,tr('quest.switchingToOtherOutputsIs'))

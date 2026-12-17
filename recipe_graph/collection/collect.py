@@ -943,10 +943,14 @@ def main():
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     log(f"[collect] 生物掉落物：实体战利品表 jar {mob_meta['sources']['jar_tables']} / kubejs {mob_meta['sources']['kubejs_tables']} + 内置原版 {mob_meta['sources']['vanilla_builtin_entities']} 种 → {mob_meta['entityCount']} 生物、{mob_meta['itemCount']} 种掉落物、{mob_meta['pairCount']} 对")
 
+    # Extensions may declare event groups which are intentionally not executed in the recipe sandbox.
+    events = sorted({event for key in select(l0["mods"]) for event in getattr(module(key), "SANDBOX_EVENTS", ())})
+    if any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*Events", event) for event in events):
+        raise ValueError("无效的沙箱事件组名称")
     # ---- 写中间产物 ----
     (out_dir / "original_recipes.json").write_text(
         json.dumps({"stats": {"total": len(original)}, "recipes": original, "rawTags": raw_tags,
-                    "absentItems": sorted(absent)}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+                    "absentItems": sorted(absent), "passiveEvents": events}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (out_dir / "tags_static.json").write_text(json.dumps(resolved_tags, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (out_dir / "mods.json").write_text(json.dumps(l0["mods"], ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 

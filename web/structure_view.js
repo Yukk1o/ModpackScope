@@ -1,5 +1,4 @@
 const buildings=data.structures||{}
-const portNames=translatedMap(()=>({item_input_bus:tr('structure.itemInputBus'),item_output_bus:tr('structure.itemOutputBus'),energy_input_hatch:tr('structure.energyInputHatch'),energy_output_hatch:tr('structure.energyOutputHatch'),fluid_input_hatch:tr('graph.fluidInputHatch'),fluid_output_hatch:tr('structure.fluidOutputHatch')}))
 function buildingList(){
  const panel=$('options')
  panel.replaceChildren()
@@ -7,7 +6,7 @@ function buildingList(){
  for(const [key,s] of Object.entries(buildings)){
   const id='@built/'+key
   const b=resourceRow(panel,id,{title:label(id)+' · '+s.size.join(' × '),rid:'@build/'+key})
-  el('small',b,s.disabled?tr('structure.containsBedrock'):Object.hasOwn(data.views.graph,id)?tr('status.reachable'):tr('graph.missingPrerequisite'),!s.disabled&&Object.hasOwn(data.views.graph,id)?'ok':'bad')
+  el('small',b,s.disabled?tr('structure.disabled'):Object.hasOwn(data.views.graph,id)?tr('status.reachable'):tr('graph.missingPrerequisite'),!s.disabled&&Object.hasOwn(data.views.graph,id)?'ok':'bad')
   el('code',b,key)
  }
  $('dialog').showModal()
@@ -20,9 +19,7 @@ function showStructure(panel,key,view=mode,path=[]){
  const box=el('div',panel,null,'plan')
  el('h2',box,label('@built/'+key)+' · '+info.size.join(' × '))
  el('p',box,tr('structure.widthHeightDepthBlocks',Object.values(info.parts).reduce((a,b)=>a+b,0),info.source))
- if(info.disabled)el('p',box,tr('structure.theOverrideContainsBedrockSo'),'bad')
- if(info.ports)el('p',box,tr('structure.thisExampleUsesTheMinimum'))
- if(info.fluidInputRecipes?.length)el('p',box,tr('structure.fluidRecipesRequiringAnExtra',info.fluidInputRecipes.length))
+ displayRows(box,display().buildings?.[key])
  const controls=el('div',box,null,'row')
  const prev=btn(controls,'−',()=>paint(level-1))
  const title=el('strong',controls,null,'fill')
@@ -30,7 +27,7 @@ function showStructure(panel,key,view=mode,path=[]){
  const grid=el('div',box,null,'floor')
  grid.style.gridTemplateColumns='repeat('+info.size[0]+',minmax(0,1fr))'
  const color=i=>'hsl('+((160+47*i)%360)+' 46% 84%)'
- const name=x=>x.startsWith('@port/')?portNames[x.slice(6)]:label(x)
+ const name=label
  const rows=[]
  function inspect(i){
   if(rows[i].getAttribute('aria-expanded')!=='true')rows[i].click()
@@ -56,7 +53,7 @@ function showStructure(panel,key,view=mode,path=[]){
   rows.push(row)
   bindPreview(row,values[0]||x,{view,path,members:values.length===1?null:values})
   const n=el('b',row,i+1);n.style.background=color(i)
-  const range=info.ports?.[x.slice(6)]
+  const range=info.limits?.[x]
   el('span',row,name(x)+(range?.[1]?tr('structure.max',range[1]):''),'fill')
   el('strong',row,'× '+info.parts[x])
   if(!values.some(item=>availableIn(view,item)))el('small',row,tr('structure.missing'),'bad')

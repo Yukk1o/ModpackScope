@@ -12,6 +12,13 @@ CONFLICT_MACHINE = MachineProbe(
 )
 
 
+def describe(out):
+    out.machine_test(CONFLICT_MACHINE.method, label=(CONFLICT_MACHINE.label, "First match in the runtime index"),
+                     run=("空仓加工 {ticks} tick", "Empty-buffer processing · {ticks} ticks"),
+                     setup=("临时连接输入、输出和能源接口，未搭建完整结构",
+                            "Temporary input, output and power connections were used without a complete structure."))
+
+
 def configure_probe(cases, config, doc):
     """Only a uniquely bound machine can support a controller execution test."""
     for case in cases:

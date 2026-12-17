@@ -1,6 +1,6 @@
 // Shared by the offline viewer's worker and Node. Only JSON and PNG entries
 // are read. A mod archive is a data source, never an executable dependency.
-function gameAssetIndex(inflate){
+function gameAssetIndex(inflate,typeNames={}){
  const decode=new TextDecoder(), MiB=1024*1024
  const pattern=/^assets\/([a-z0-9_.-]+)\/(lang\/(?:zh_cn|en_us)\.json|(?:models|hilt\/fluid_texture)\/[a-z0-9_./-]+\.json|textures\/[a-z0-9_./-]+\.png)$/
  const valid=path=>pattern.test(path)&&!path.includes('..')
@@ -17,12 +17,12 @@ function gameAssetIndex(inflate){
   return (crc^0xffffffff)>>>0
  }
  async function read(blob,start,length){
-  if(start<0||length<0||start+length>blob.size)throw Error('记录超出文件范围')
+  if(start<0||length<0||start+length>blob.size)throw Error('assetIndex.range')
   return new DataView(await blob.slice(start,start+length).arrayBuffer())
  }
  async function unpack(blob,offset,method,packed,size,crc){
   const h=await read(blob,offset,30)
-  if(le(h,0)!==0x04034b50||method!==short(h,8))throw Error('无效 ZIP 条目')
+  if(le(h,0)!==0x04034b50||method!==short(h,8))throw Error('assetIndex.zipEntry')
   const start=offset+30+short(h,26)+short(h,28)
   const input=new Uint8Array((await read(blob,start,packed)).buffer)
   let bytes=input
@@ -34,12 +34,12 @@ function gameAssetIndex(inflate){
    for(;;){
     const {done,value}=await stream.read()
     if(done)break
-    if(n+value.length>size){await stream.cancel();throw Error('解压长度超限')}
+    if(n+value.length>size){await stream.cancel();throw Error('assetIndex.limit')}
     bytes.set(value,n);n+=value.length
    }
-   if(n!==size)throw Error('文件不完整')
+   if(n!==size)throw Error('assetIndex.truncated')
   }
-  if(bytes.length!==size||checksum(bytes)!==crc)throw Error('文件校验失败')
+  if(bytes.length!==size||checksum(bytes)!==crc)throw Error('assetIndex.checksum')
   return bytes
  }
  const metadata='META-INF/jarjar/metadata.json'
@@ -49,24 +49,24 @@ function gameAssetIndex(inflate){
   const tail=await read(blob,blob.size-len,len)
   let i=len-22
   while(i>=0&&(le(tail,i)!==0x06054b50||i+22+short(tail,i+20)!==len))i--
-  if(i<0)throw Error('无法读取 ZIP 目录')
+  if(i<0)throw Error('assetIndex.directory')
   const count=short(tail,i+10),size=le(tail,i+12),base=le(tail,i+16)
-  if(count===65535||size>32*MiB||short(tail,i+4)||short(tail,i+6))throw Error('不支持分卷、超大目录或 ZIP64')
+  if(count===65535||size>32*MiB||short(tail,i+4)||short(tail,i+6))throw Error('assetIndex.format')
   const dir=await read(blob,base,size)
   const entries=new Map()
   let pos=0
   for(let k=0;k<count;k++){
-   if(le(dir,pos)!==0x02014b50)throw Error('ZIP 目录不完整')
+   if(le(dir,pos)!==0x02014b50)throw Error('assetIndex.incomplete')
    const n=short(dir,pos+28)
    const path=decode.decode(new Uint8Array(dir.buffer,pos+46,n))
    if(valid(path)||path==='version.json'||path===metadata||nested(path)){
     const length=le(dir,pos+24),packed=le(dir,pos+20),method=short(dir,pos+10)
     const offset=le(dir,pos+42),crc=le(dir,pos+16)
     const cap=nested(path)?128*MiB:limit(path)
-    if((short(dir,pos+8)&1)||![0,8].includes(method)||length>cap||packed>cap+MiB)skip('加密、超限或不支持的条目')
+    if((short(dir,pos+8)&1)||![0,8].includes(method)||length>cap||packed>cap+MiB)skip('assetIndex.unsupported')
     else entries.set(path,async()=>{
      if(nested(path)){
-      if(depth>=4||length>budget.remaining)throw Error('内嵌资源超限')
+      if(depth>=4||length>budget.remaining)throw Error('assetIndex.nestedLimit')
       budget.remaining-=length
      }
      return unpack(blob,offset,method,packed,length,crc)
@@ -79,13 +79,13 @@ function gameAssetIndex(inflate){
    try{
     const declared=JSON.parse(decode.decode(await entries.get(metadata)()))
     for(const name of new Set(declared.jars.map(r=>r.path))){
-     if(!nested(name)||!entries.has(name)){skip('内嵌 JAR 未找到');continue}
+     if(!nested(name)||!entries.has(name)){skip('assetIndex.missingJar');continue}
      try{
       const child=new Blob([await entries.get(name)()])
       layers.push(...await archive(child,skip,depth+1,budget))
-     }catch{skip('内嵌 JAR 不可读或超过预算')}
+     }catch{skip('assetIndex.unreadableJar')}
     }
-   }catch{skip('内嵌 JAR 清单不可读')}
+   }catch{skip('assetIndex.manifest')}
   }
   for(const k of entries.keys())if(nested(k)||k===metadata)entries.delete(k)
   layers.push(entries)
@@ -166,20 +166,20 @@ function gameAssetIndex(inflate){
    for(const f of kind==='pack'?groups[kind]:groups[kind].sort(order)){
     if(f.path.startsWith('assets/')||kind==='kubejs'){
      const path=f.path.replace(/^kubejs\//,'')
-     if(f.blob.size>limit(path)){skip('资源文件过大');continue}
+     if(f.blob.size>limit(path)){skip('assetIndex.fileSize');continue}
      register(path,async()=>new Uint8Array(await f.blob.arrayBuffer()))
      stats.loose++
      continue
     }
     if(kind==='client'&&stats.clients)break
-    progress('正在索引资源包',stats.archives)
+    progress('assetIndex.indexing',stats.archives)
     try{
      const layers=await archive(f.blob,skip,0,budget),jar=layers.at(-1)
      const manifest=jar.get('version.json')
      if(kind==='client'||manifest&&jar.has('assets/minecraft/textures/item/iron_ingot.png')){
       if(!manifest)continue
       const id=JSON.parse(decode.decode(await manifest())).id
-      if(version&&id!==version){skip('客户端版本不匹配');continue}
+      if(version&&id!==version){skip('assetIndex.version');continue}
       stats.clients++
      }
      jar.delete('version.json')
@@ -187,7 +187,7 @@ function gameAssetIndex(inflate){
       for(const [path,read] of layer)if(valid(path))register(path,read)
       if(layer.size)stats.archives++
      }
-    }catch{skip('归档不可读或格式不支持')}
+    }catch{skip('assetIndex.archive')}
    }
   }
   // The launcher stores vanilla translations under content hashes. Only
@@ -195,13 +195,13 @@ function gameAssetIndex(inflate){
   const byHash=new Map(groups.object.map(f=>[f.path,f.blob]))
   const vanilla=[]
   for(const index of groups.index.reverse()){
-   if(index.blob.size>8*MiB){skip('语言索引过大');continue}
+   if(index.blob.size>8*MiB){skip('assetIndex.languageSize');continue}
    try{
     for(const [key,path] of await languageObjects(index.blob)){
      const blob=byHash.get(path)
      if(blob&&blob.size<=limit(key))vanilla.push(['assets/'+key,async()=>new Uint8Array(await blob.arrayBuffer())])
     }
-   }catch{skip('语言索引不可读')}
+   }catch{skip('assetIndex.languageIndex')}
   }
   const tables={zh_cn:new Map(),en_us:new Map()}
   for(const [path,read] of [...vanilla,...translations]){
@@ -211,7 +211,7 @@ function gameAssetIndex(inflate){
     for(const [k,v] of Object.entries(names)){
      if(typeof v==='string'&&v.length<=96&&v.trim()&&!/%(\d+\$)?s/.test(v))table.set(k,v.replace(/§./g,'').trim())
     }
-   }catch{skip('语言文件不可读')}
+   }catch{skip('assetIndex.languageFile')}
   }
   const result={stats,names:{zh_cn:{},en_us:{}},icons:{},textures:[]}
   for(const [lang,table] of Object.entries(tables)){
@@ -222,7 +222,7 @@ function gameAssetIndex(inflate){
     const name=type==='fluid'?fluidName(key)||fluidName(key.replace(/^([^.]+)\.fluid_(.+)_still$/,'$1.$2').replace('.flowing_','.')):
      type==='chemical'?table.get('chemical.'+key)||table.get('gas.'+key):
      table.get('item.'+key)||table.get('block.'+key)||table.get('material.'+key)||table.get('modifier.'+key)
-    const suffix=type==='item'?'':lang==='zh_cn'?(type==='fluid'?' · 流体':' · 化学品'):' · '+type
+    const suffix=type==='item'?'':' · '+(typeNames[lang]?.[type]||type)
     if(name)result.names[lang][id]=name+suffix
    }
    for(const id of requested.entities){
@@ -240,7 +240,7 @@ function gameAssetIndex(inflate){
     seen.add(key)
     if(!models.has(key)){
      try{models.set(key,JSON.parse(decode.decode(await entries.get(key)())))}
-     catch{skip('模型 JSON 不可读');models.set(key,null)}
+     catch{skip('assetIndex.model');models.set(key,null)}
     }
     const obj=models.get(key)
     if(!obj)break
@@ -265,13 +265,13 @@ function gameAssetIndex(inflate){
      const obj=JSON.parse(decode.decode(await entries.get(definition)()))
      const path=resource(obj.still,'textures','png')
      if(entries.has(path))return path
-    }catch{skip('流体贴图定义不可读')}
+    }catch{skip('assetIndex.fluid')}
    }
    return modelTexture(ns,key,true)
   }
   let bytes=0,done=0
   for(const id of requested.items){
-   if(done++%250===0)progress('正在匹配物品贴图',done-1,requested.items.length)
+   if(done++%250===0)progress('assetIndex.matching',done-1,requested.items.length)
    const match=/^(?:(fluid|chem):)?([a-z0-9_.-]+):([a-z0-9_./-]+)$/.exec(id)
    if(!match)continue
    const [,kind,ns,key]=match
@@ -285,11 +285,11 @@ function gameAssetIndex(inflate){
     images.set(path,null)
     try{
      const image=await entries.get(path)()
-     if(!png(image)){skip('非方形帧或无效 PNG');continue}
-     if(bytes+image.length>24*MiB){skip('贴图总量超过 24 MiB');continue}
+     if(!png(image)){skip('assetIndex.png');continue}
+     if(bytes+image.length>24*MiB){skip('assetIndex.budget');continue}
      bytes+=image.length
      images.set(path,result.textures.length);result.textures.push(b64(image))
-    }catch{skip('贴图不可读')}
+    }catch{skip('assetIndex.texture')}
    }
    if(images.get(path)!=null)result.icons[id]=images.get(path)
   }

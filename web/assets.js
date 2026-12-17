@@ -1,4 +1,7 @@
 const assetIndex=gameAssetIndex(),assetSelection=[]
+function assetMessage(code){
+ return code?.startsWith('assetIndex.')?tr(code):evidenceText(code)
+}
 let activeAssets=embeddedAssets,assetWorker=null,assetURL=null,picking=false
 function itemIcon(parent,id){
  if(!id||!activeAssets.icons)return
@@ -24,7 +27,7 @@ function assetsSummary(){
  if(a.stats){
   el('p',box,tr('assets.chineseNamesEnglishNamesArchives',fmt(Object.keys(a.names.zh_cn).length),fmt(Object.keys(a.names.en_us).length),a.stats.archives))
   if(!a.stats.clients&&!Object.hasOwn(a.icons,'minecraft:iron_ingot'))el('p',box,tr('assets.noMatchingVanillaClientFound'))
-  for(const [cause,count] of Object.entries(a.issues||{}))el('p',box,tr('assets.skipped',count,cause))
+  for(const [cause,count] of Object.entries(a.issues||{}))el('p',box,tr('assets.skipped',count,assetMessage(cause)))
  }
  for(const b of document.querySelectorAll('.assetsOpen')){
   b.classList.toggle('loaded',!!a.stats)
@@ -105,8 +108,8 @@ function loadSelectedAssets(){
  if(assetWorker||!assetSelection.length)return
  // Build the worker from this viewer's own resolver. File contents are
  // structured-cloned as Blobs and never evaluated or sent over the network.
- const code=`const index=(${gameAssetIndex.toString()})()
- onmessage=async({data:{files,requested,version}})=>{
+ const code=`onmessage=async({data:{files,requested,version,typeNames}})=>{
+  const index=(${gameAssetIndex.toString()})(undefined,typeNames)
   try{
    const result=await index.load(files,requested,version,(step,n,total)=>postMessage({step,n,total}))
    postMessage({result})
@@ -121,20 +124,21 @@ function loadSelectedAssets(){
   worker.onerror=e=>fail(e.message||tr('assets.backgroundDecompressionIsUnavailableIn'))
   worker.onmessage=({data:msg})=>{
    if(assetWorker!==worker)return
-   if(msg.error)return fail(msg.error)
+   if(msg.error)return fail(assetMessage(msg.error))
    if(msg.step){
-    $('assetsProgress').textContent=msg.step+' · '+fmt(msg.n)+(msg.total?' / '+fmt(msg.total):'')
+    $('assetsProgress').textContent=assetMessage(msg.step)+' · '+fmt(msg.n)+(msg.total?' / '+fmt(msg.total):'')
     return
    }
    const a=msg.result
    if(!Object.keys(a.icons).length&&!Object.values(a.names).some(v=>Object.keys(v).length)){
-    const why=Object.keys(a.issues).join(tr('common.listSeparator'))
+    const why=Object.keys(a.issues).map(assetMessage).join(tr('common.listSeparator'))
     return fail(tr('assets.noAssetsMatchedTheCurrent',why?' · '+why:''))
    }
    activateAssets(a)
    stopAssetWorker(tr('assets.assetsLoadedGraphsAndReports'))
   }
-  worker.postMessage({files:assetSelection.flatMap(s=>s.files),requested:assetIndex.wanted(data),version:reportData.minecraft})
+  const typeNames=Object.fromEntries(Object.entries(messages).map(([lang,m])=>[lang,{fluid:m['assets.type.fluid'],chemical:m['assets.type.chemical']}]))
+  worker.postMessage({typeNames,files:assetSelection.flatMap(s=>s.files),requested:assetIndex.wanted(data),version:reportData.minecraft})
  }catch(e){fail(e.message)}
 }
 function initAssets(){

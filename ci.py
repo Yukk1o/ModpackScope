@@ -32,7 +32,7 @@ COMMANDS = {
     "spawns": "recipe_graph.sources.spawns",
     "structure_loot": "recipe_graph.sources.structure_loot",
     "forestry": "recipe_graph.extensions.forestry",
-    "structures": "recipe_graph.graph.structures",
+    "structures": "recipe_graph.collection.structures",
     "visualize": "recipe_graph.reporting.visualize",
 }
 

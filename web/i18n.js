@@ -19,7 +19,7 @@ function translatedMap(make){
 // Translate known diagnostic labels only. Player names, quest text and raw
 // recipe evidence must stay exactly as supplied by the pack.
 const evidenceKeys=new Map(Object.entries(messages.zh_cn)
- .filter(([key])=>key.startsWith('diagnostic.')).map(([key,value])=>[value,key]))
+ .filter(([key])=>key.startsWith('diagnostic.')||key.startsWith('assetIndex.')).map(([key,value])=>[value,key]))
 function evidenceText(value){
  const key=evidenceKeys.get(value)
  return key?tr(key):value
@@ -43,7 +43,7 @@ function localizeTemplate(){
    host.append(button)
    button.onclick=()=>changeLanguage(uiLanguage==='zh_cn'?'en_us':'zh_cn')
   }
-  button.textContent=uiLanguage==='zh_cn'?'EN':'中文'
+  button.textContent=tr('app.nextLanguage')
   button.title=tr('app.switchLanguage')
   button.setAttribute('aria-label',button.title)
  }

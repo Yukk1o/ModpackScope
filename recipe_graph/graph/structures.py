@@ -1,147 +1,84 @@
-"""Read IE structure templates and the pack's literal MMCR builders."""
-from recipe_graph.adapters import ACTIVE
-from recipe_graph.paths import DATA_DIR, REPO_ROOT
-import argparse
-from recipe_graph.extensions import module
+"""Turn provider-supplied structures into construction and workstation dependencies."""
 from collections import Counter
-import gzip
-import io
-import json
-from pathlib import Path
-import re
-import struct
+from dataclasses import dataclass
+
+from recipe_graph.artifacts.nbt import template
+from recipe_graph.paths import DATA_DIR, REPO_ROOT
 
 CACHE = DATA_DIR / "structures.json"
 KUBE = REPO_ROOT / "kubejs"
 BUILD = "recipe_graph:build"
 
 
-def read_nbt(raw):
-    stream = io.BytesIO(gzip.decompress(raw) if raw.startswith(b"\x1f\x8b") else raw)
-
-    def num(fmt):
-        return struct.unpack(">" + fmt, stream.read(struct.calcsize(">" + fmt)))[0]
-
-    def string():
-        return stream.read(num("H")).decode("utf8", "replace")
-
-    def read(kind):
-        if 1 <= kind <= 6:
-            return num("bhiqfd"[kind - 1])
-        if kind == 8:
-            return string()
-        if kind == 10:
-            obj = {}
-            while child := num("B"):
-                key = string()
-                obj[key] = read(child)
-            return obj
-        if kind in (7, 9, 11, 12):
-            child = num("B") if kind == 9 else {7: 1, 11: 3, 12: 4}[kind]
-            return [read(child) for _ in range(num("i"))]
-        raise ValueError(f"未知 NBT 类型 {kind}")
-
-    if num("B") != 10:
-        raise ValueError("结构根节点应为 Compound")
-    string()
-    return read(10)
+@dataclass(frozen=True)
+class StructureUse:
+    """Any listed building satisfies this use. Each additional slot is mandatory."""
+    key: str
+    alternatives: tuple[str, ...] = ()
+    extra_slots: tuple[dict, ...] = ()
 
 
-def template(raw):
-    root = read_nbt(raw)
-    w, h, d = root["size"]
-    layers = [[[None] * w for _ in range(d)] for _ in range(h)]
-    for block in root["blocks"]:
-        x, y, z = block["pos"]
-        state = root["palette"][block["state"]]
-        name = state["Name"]
-        if name not in ("minecraft:air", "minecraft:structure_void"):
-            layers[y][z][x] = name
-    return layers
-
-
-def main():
-    from recipe_graph.artifacts.archives import mod_archives
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--mods", required=True)
-    args = parser.parse_args()
-    templates = {}
-    for jar in mod_archives(args.mods):
-        for name in jar.namelist():
-            if name.startswith("data/immersiveengineering/structure/multiblocks/") and name.endswith(".nbt"):
-                templates[Path(name).stem] = template(jar.read(name))
-    if not templates:
-        raise ValueError("没有找到沉浸工程多方块结构")
-    CACHE.write_text(json.dumps(templates, sort_keys=True, separators=(",", ":")), encoding="utf8")
-
-
-
-def catalog(enabled=None):
+def catalog(enabled, products=frozenset()):
     result = {}
-    if enabled is None:
-        enabled = {k: module(k) for k in ("immersiveengineering", "mmcr")}
     for provider in enabled.values():
-        if hasattr(provider, "structures"):
-            provider.structures(result, CACHE, KUBE, template)
-    for key, info in result.items():
-        layers = info["layers"]
-        info.setdefault("name", key)
-        info["size"] = [len(layers[0][0]), len(layers), len(layers[0])]
-        info["parts"] = dict(Counter(x for layer in layers for row in layer for x in row if x))
-        info["disabled"] = "minecraft:bedrock" in info["parts"]
-        info["uses"] = []
+        if not (load := getattr(provider, "structures", None)):
+            continue
+        local = {}
+        load(local, CACHE, KUBE, template)
+        for key, info in local.items():
+            if key in result:
+                raise ValueError(f"多方块结构重复注册 {key}")
+            layers = info["layers"]
+            if not layers or not layers[0] or not layers[0][0]:
+                raise ValueError(f"多方块结构为空 {key}")
+            width, depth = len(layers[0][0]), len(layers[0])
+            if any(len(layer) != depth or any(len(row) != width for row in layer) for layer in layers):
+                raise ValueError(f"多方块结构尺寸不一致 {key}")
+            info["size"] = [width, len(layers), depth]
+            info["parts"] = dict(Counter(x for layer in layers for row in layer for x in row if x))
+            info.setdefault("tools", [])
+            info.setdefault("disabled", False)
+            info["uses"] = []
+            if resolve := getattr(provider, "structure_parts", None):
+                resolve(info, products)
+            result[key] = info
     return result
 
 
-def attach(recipes, records, enabled=None):
-    structures = catalog(enabled)
-    items = {x for r in recipes for x in r["outputs"]}
-    pools = {r["id"]: r["json"].get("recipe_pool") for r in records if r.get("type") == "mmcr:machine_recipe"}
-    fluid_inputs = {r["id"] for r in records if r["id"] in pools
-                    and any(s.get("type") == "minecraft:fluid" and s.get("io", "input") == "input"
-                            for s in r["json"].get("requirements", []))}
-
-    def candidates(port):
-        return sorted(x for x in items if x.startswith(("mmcr:" + port, "mmcr:extended_" + port)))
-
+def attach(recipes, records, enabled):
+    products = frozenset(x for row in recipes for x in row["outputs"])
+    structures = catalog(enabled, products)
+    raw = {row["id"]: row for row in records}
     unsupported = Counter()
-    for r in recipes:
-        key = pools.get(r["id"], r["type"])
-        if key == "immersiveengineering:arc_furnace":
-            key = "immersiveengineering:arcfurnace"
-        if key not in structures:
-            if r["id"] in pools:
-                unsupported[str(key)] += 1
+    for row in recipes:
+        owner = enabled.get(row["type"].partition(":")[0])
+        match = getattr(owner, "structure_use", None)
+        if not match:
             continue
-        keys = [key]
-        if key == "immersiveengineering:blast_furnace":
-            keys.append("immersiveengineering:improved_blast_furnace")
-        alts = ["@built/" + k for k in keys if k in structures]
-        for k in keys:
-            if k in structures:
-                structures[k]["uses"].append(r["id"])
-        r["inputs"].append({"raw": alts, "alts": alts, "machine": True})
-        r["structure"] = key
-        if key in ACTIVE.fluid_ports and r["id"] in fluid_inputs:
-            r["inputs"].append({"raw": ["@port/fluid_input_hatch"], "alts": candidates("fluid_input_hatch"),
-                                "count": 1, "machine": True})
-            structures[key].setdefault("fluidInputRecipes", []).append(r["id"])
+        rid = row["id"]
+        use = match(row, raw.get(row.get("source", rid)) or raw.get(rid), structures, products)
+        if not use:
+            continue
+        keys = [key for key in (use.key, *use.alternatives) if key in structures]
+        choices = ["@built/" + key for key in keys]
+        # A declared building without a template is an unresolved machine, never a free recipe.
+        row["inputs"].append({"raw": choices or ["@built/" + use.key], "alts": choices, "machine": True})
+        if not keys:
+            unsupported[use.key] += 1
+            continue
+        row["structure"] = keys[0]
+        for key in keys:
+            structures[key]["uses"].append(rid)
+        for slot in use.extra_slots:
+            row["inputs"].append({**slot, "machine": True})
+            for key in keys:
+                structures[key].setdefault("extraUses", {}).setdefault(slot["raw"][0], []).append(rid)
     for key, info in structures.items():
-        slots = []
-        for item, n in info["parts"].items():
-            choices = [item]
-            if item.startswith("@port/"):
-                port = item[6:]
-                choices = candidates(port)
-            if item == "minecraft:bedrock":
-                choices = []
-            slots.append({"raw": [item], "alts": choices, "count": n})
+        alternatives = info.pop("alternatives", {})
+        slots = [{"raw": [item], "alts": alternatives.get(item, [item]), "count": count}
+                 for item, count in info["parts"].items()]
         slots.extend({"raw": [x], "alts": [x], "count": 1, "tool": True} for x in info["tools"])
         rid = "@build/" + key
         recipes.append({"id": rid, "source": rid, "type": BUILD, "inputs": slots,
-                        "outputs": ["@built/" + key], "ok": True})
-    return {"structures": structures, "unmappedPools": dict(unsupported)}
-
-
-if __name__ == "__main__":
-    main()
+                        "outputs": ["@built/" + key], "ok": not info["disabled"]})
+    return {"structures": structures, "unmappedStructures": dict(unsupported)}

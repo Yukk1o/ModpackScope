@@ -33,7 +33,7 @@ function evidenceSections(box,kind){
   }
   const src=h.specialSources
   if(src?.origin){
-   const panel=section(tr('evidence.specialSources',src.origin))
+   const panel=section(tr('evidence.specialSources',evidenceText(src.origin)))
    if(src.unavailable)el('p',panel,tr('evidence.noValidTestRecords'),'bad')
    for(const [mob,n] of Object.entries(src.drops))el('p',panel,tr('evidence.sampledEventDropsInheritsSpawn',label(mob),n,label(src.parents[mob])))
    for(const [id,tags] of Object.entries(src.emptyTags||{})){

@@ -256,7 +256,7 @@ function reportOverview(box){
    const c=changes[0]
    const removed=c.removedUnreachable?.length
    el('span',row,tr('report.cycleSizeNodes',c.before,c.after,removed?tr('report.ofTheNodesThatLeft',removed):''))
-  }else if(r?.verification)el('span',row,r.verification)
+  }else if(r?.verification)el('span',row,evidenceText(r.verification))
   el('small',row,tr('common.viewEvidence'))
  },4)
  if(gate?.probeFailure)noteBox(verdict,gate.probeFailure,'warn')

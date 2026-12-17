@@ -3,6 +3,10 @@ import re
 from recipe_graph.graph.balance_shapes import Unsupported
 from recipe_graph.graph.process import MachineProbe
 from recipe_graph.adapters import ACTIVE
+from recipe_graph.graph.structures import StructureUse
+
+SANDBOX_EVENTS = ("MMCREvents",)
+OPTIONS = ACTIVE.extension_options.get("mmcr", {})
 
 CONFLICT_MACHINE = MachineProbe(
     handler="rgMMSearch", method="mmcr.search", label="独立控制器的搜索首选", mode="plan",
@@ -50,7 +54,7 @@ def mmcr(text):
 
 
 def energy_only(raw):
-    if raw.get("recipe_pool") not in ACTIVE.energy_pools:
+    if raw.get("recipe_pool") not in OPTIONS.get("energyPools", ()):
         return False
     reqs = raw.get("requirements")
     if not isinstance(reqs, list) or not all(isinstance(q, dict) for q in reqs):
@@ -61,10 +65,61 @@ def energy_only(raw):
 
 
 def structures(result, cache, KUBE, template):
-    scripts = sorted((KUBE / "server_scripts").glob("*.js"))
+    scripts = sorted((KUBE / "server_scripts").rglob("*.js"))
     for file in scripts:
         for key, layers, ports in mmcr(file.read_text("utf8")):
-            result[key] = {"layers": layers, "source": file.name, "ports": ports, "tools": []}
+            if key in result:
+                raise ValueError(f"重复的结构定义 {key} · {file.name}")
+            result[key] = {"layers": layers, "source": file.name, "ports": ports,
+                           "limits": {"@port/" + port: bounds for port, bounds in ports.items()}}
+
+
+def candidates(port, products):
+    return sorted(x for x in products if x.startswith(("mmcr:" + port, "mmcr:extended_" + port)))
+
+
+def structure_parts(info, products):
+    info["alternatives"] = {x: candidates(x[6:], products) for x in info["parts"] if x.startswith("@port/")}
+
+
+def structure_use(row, record, structures, products):
+    if row["type"] != "mmcr:machine_recipe" or not record:
+        return
+    raw = record.get("json") or {}
+    key = raw.get("recipe_pool")
+    if not isinstance(key, str) or not key:
+        return
+    extra = ()
+    if key in OPTIONS.get("fluidPorts", ()) and any(
+            isinstance(s, dict) and s.get("type") == "minecraft:fluid" and s.get("io", "input") == "input"
+            for s in raw.get("requirements", [])):
+        extra = ({"raw": ["@port/fluid_input_hatch"], "alts": candidates("fluid_input_hatch", products), "count": 1},)
+    return StructureUse(key, extra_slots=extra)
+
+
+def describe(out):
+    for port, zh, en in (
+        ("item_input_bus", "物品输入总线", "Item input bus"),
+        ("item_output_bus", "物品输出总线", "Item output bus"),
+        ("energy_input_hatch", "能量输入仓", "Energy input hatch"),
+        ("energy_output_hatch", "能量输出仓", "Energy output hatch"),
+        ("fluid_input_hatch", "流体输入仓", "Fluid input hatch"),
+        ("fluid_output_hatch", "流体输出仓", "Fluid output hatch"),
+    ):
+        out.name("@port/" + port, zh, en)
+    slot = "@port/fluid_input_hatch"
+    out.slot_hint(slot, ["另需", out.ref(slot), " × 1 · 替换机身格"], ["Replace one casing with a ", out.ref(slot)])
+    for key, info in out.data.get("structures", {}).items():
+        if "ports" not in info:
+            continue
+        out.building(key, "按最低接口数示例摆放，接口替换机身格。",
+                     "This example uses the minimum number of ports. Ports replace casings.")
+        uses = info.get("extraUses", {}).get(slot, info.get("fluidInputRecipes", []))
+        if uses:
+            out.building(key, [f"{len(uses)} 条流体配方另需用", out.ref(slot), "替换一个机身格。"],
+                         ["Recipes requiring a ", out.ref(slot), f" in place of a casing · {len(uses)}"])
+    out.machine_test(CONFLICT_MACHINE.method, label=(CONFLICT_MACHINE.label, "First result from an isolated controller"),
+                     run=("单次收支模拟", "Single-run balance simulation"))
 
 
 BLOCKED = {"mmcr:machine_recipe": "原料或生产条件未解析"}

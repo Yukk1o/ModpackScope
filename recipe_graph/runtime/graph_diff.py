@@ -58,9 +58,11 @@ def world(doc, aliases):
     structures = {}
     for key, data in doc.get('structures', {}).items():
         structures[key] = dict(data)
-        for field in ('uses', 'fluidInputRecipes'):
-            if field in data:
-                structures[key][field] = sorted(aliases.get(x, x) for x in data[field])
+        if 'uses' in data:
+            structures[key]['uses'] = sorted(aliases.get(x, x) for x in data['uses'])
+        if 'extraUses' in data:
+            structures[key]['extraUses'] = {
+                part: sorted(aliases.get(x, x) for x in ids) for part, ids in data['extraUses'].items()}
     solver = doc['diagnostics']['solver']
     return dict(structures=structures, drops=doc.get('drops', {}), counts=doc.get('dropCounts', {}),
                 dimensions=doc.get('mobDimensions', {}), gates=solver['gates'],

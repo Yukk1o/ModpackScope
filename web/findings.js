@@ -69,7 +69,7 @@ function reportCycles(box){
   const added=gate?.trend?.baseline&&gate.trend.changes.dependency.added.includes(r.id)
   return {id:r.id,item:r.item,title,category:blocking.has(r.id)?tr('findings.blockingTheGate'):added?tr('findings.newInThisRun'):tr('findings.otherCycles'),
    badge:tr('findings.nodes',(added?tr('findings.newCheckId'):'')+members.length),
-   note:delta.length?tr('findings.groupSize',delta[0].before,delta[0].after,r.verification):r.verification,
+   note:delta.length?tr('findings.groupSize',delta[0].before,delta[0].after,evidenceText(r.verification)):evidenceText(r.verification),
    words:[...members.flatMap(terms),...r.steps.map(s=>s.recipe),...delta.flatMap(c=>c.removed.flatMap(terms))],
    draw:d=>{
     el('code',d,r.id+' · '+r.item)
@@ -168,7 +168,7 @@ function firstBranches(parent,id,path=[]){
    recipeEvidence(card,r.recipe)
    function choice(box,x,caption){
     const check=qr.firstCopy?.[x]
-    resourceRow(box,x,{caption:[caption,check?.sourceScan?.label].filter(Boolean).join(' · ')})
+    resourceRow(box,x,{caption:[caption,evidenceText(check?.sourceScan?.label)].filter(Boolean).join(' · ')})
     if(check)firstBranches(box,x,[...path,id])
    }
    for(const s of r.missing){
@@ -242,15 +242,15 @@ function firstContainers(parent,rows,access){
 function firstDetail(d,id,check){
  const scan=check.sourceScan
  if(scan?.coverageLabel){
-  const info=scan.coverage===scan.status?'':` · ${scan.label}`
-  noteBox(d,tr('findings.lootTablesAndTemplates',scan.coverageLabel,info,scan.supplemented?tr('findings.sameRunIndexLookup'):''))
+  const info=scan.coverage===scan.status?'':` · ${evidenceText(scan.label)}`
+  noteBox(d,tr('findings.lootTablesAndTemplates',evidenceText(scan.coverageLabel),info,scan.supplemented?tr('findings.sameRunIndexLookup'):''))
  }
  if(check.scanPath?.length>1){
   const roles={machine:tr('findings.machine'),tool:tr('findings.tool'),input:tr('resource.input'),travel:tr('findings.dimensionEntry')}
   fold(d,tr('findings.traceForThisRun',check.scanPath.map(s=>label(s.item)).join(' → ')),p=>{
    el('p',p,tr('findings.oneShortestTraceIsShown'))
    for(const s of check.scanPath){
-    resourceRow(p,s.item,{caption:s.depth?tr('findings.slotWithCount',roles[s.role]||tr('findings.prerequisite'),s.slot):tr('findings.start')})
+    resourceRow(p,s.item,{caption:s.depth?tr('findings.roleAndSlot',roles[s.role]||tr('findings.prerequisite'),s.slot):tr('findings.start')})
     if(s.recipe)el('code',p,s.recipe)
    }
   },'probeBranches')
@@ -308,8 +308,8 @@ function reportFirst(box){
  const names={UNRESOLVED:tr('findings.unverified'),ESCAPABLE:tr('findings.reachableInGraph'),UNSUPPORTED:tr('findings.sourceNotCovered'),BLOCKED:tr('findings.knownRoutesBlocked')}
  findingList(box,firstCopies.map(([id,r])=>({
   id,item:id,title:label(id),note:id,category:r.removed?.length?tr('status.removed'):r.upgradeTrials?.length?tr('findings.inPlaceUpgrade'):names[r.status]||r.status,
-  state:r.sourceScan?.label,stateTone:r.sourceScan?.status==='BLOCKED'?'danger':['INCOMPLETE','UNSCANNED'].includes(r.sourceScan?.status)?'warn':'',
-  badge:names[r.status]||r.status,words:[...terms(id),r.sourceScan?.coverageLabel,r.sourceScan?.status,...r.sources.map(v=>v.recipe),...(r.removed||[]).map(v=>v.recipe),...r.commonMissing.flatMap(terms),
+  state:evidenceText(r.sourceScan?.label),stateTone:r.sourceScan?.status==='BLOCKED'?'danger':['INCOMPLETE','UNSCANNED'].includes(r.sourceScan?.status)?'warn':'',
+  badge:names[r.status]||r.status,words:[...terms(id),r.sourceScan?.coverageLabel,evidenceText(r.sourceScan?.coverageLabel),r.sourceScan?.status,...r.sources.map(v=>v.recipe),...(r.removed||[]).map(v=>v.recipe),...r.commonMissing.flatMap(terms),
     ...(r.containers||[]).flatMap(b=>[b.structure,b.table,b.dimension,...b.requires])],
   draw:d=>firstDetail(d,id,r)
  })),{empty:tr('findings.noFirstSourceChecksImported'),facet:tr('findings.scanOutcome'),placeholder:tr('findings.searchItemsRecipesDimensionsOr')})
@@ -359,13 +359,13 @@ function reportRuntime(box){
    const out=R[id]?.[2]?.[0]
    const category=evidenceNames[info?.status]||kind
    rows.push({id,item:out,title:out?label(out)+' · '+(entry.fields?.join(' / ')||kind):id,
-    note:info?.note||entry.reason||id,category,badge:kind===tr('findings.cannotVerify')?kind+' · '+category:category,
-    state:info?.resolutionLabel,stateTone:info?.resolution==='blocked'?'danger':info?.resolution==='review'?'warn':'',
+    note:display().runtimeNotes?.[id]||evidenceText(info?.note||entry.reason)||id,category,badge:kind===tr('findings.cannotVerify')?kind+' · '+category:category,
+    state:evidenceText(info?.resolutionLabel),stateTone:info?.resolution==='blocked'?'danger':info?.resolution==='review'?'warn':'',
     tone:key==='unverified'?'warn':'',words:[kind,entry.origin,entry.runtimeType,...(out?terms(out):[])],
     draw:d=>{
      el('code',d,id)
      if(entry.origin)el('code',d,entry.origin)
-     if(entry.reason&&entry.reason!==info?.note)el('p',d,entry.reason)
+     if(entry.reason&&entry.reason!==info?.note)el('p',d,evidenceText(entry.reason))
      if(entry.emptyRuntimeBody)noteBox(d,tr('findings.theServerEncodedAnEmpty'),'warn')
      if(info?.tested)el('p',d,tr('findings.testedCombinationsDirectMatchesSelected',info.tested,info.matched,info.selected))
      if(info?.resolution==='blocked')noteBox(d,tr('findings.theKnownProductionMethodIs'),'warn')
@@ -489,7 +489,7 @@ function reportAudit(box,key){
   return {id:r.id,item:r.item,title,note,category,badge:category+(r.factor?' × '+Number(r.factor.toPrecision(5)):''),
    tone:reviewIds.has(r.id)||r.probe?.status==='UNVERIFIED'?'warn':'',words,draw:d=>{
     auditEvidence(d,r,id=>questDialog(id))
-    if(r.verification)el('p',d,r.verification)
+    if(r.verification)el('p',d,evidenceText(r.verification))
     if(r.probe)rawEvidence(d,r.probe,tr('findings.viewProbeSamples'))
     if(qKeys.length)btn(d,tr('findings.reviewInQuestGraphAnd'),()=>{
      questDialog(r.quest&&book[r.quest]?r.quest:qKeys[0])
@@ -525,7 +525,7 @@ function reportCoverage(box){
     for(const [key,text] of [['added',tr('report.added')],['removed',tr('report.removed')],['changed',tr('findings.changed')]]){
      if(r[key].length)fold(p,text+' · '+r[key].length,d=>pageList(d,r[key],entry=>{
       const row=(entry.after||entry)[0]
-      recipeEvidence(d,row.id,row.slot?tr('findings.slotWithCount2',row.slot):row.type)
+      recipeEvidence(d,row.id,row.slot?tr('findings.slotNumber',row.slot):row.type)
       rawEvidence(d,entry,tr('findings.viewCoverageChanges'))
      }))
     }
@@ -542,7 +542,7 @@ function reportCoverage(box){
  }else noteBox(box,tr('findings.fullNormalizationCoverageWasNot'))
  const rows=gaps.map(({id,index,gap:g})=>{
   const item=R[id]?.[2]?.[0]
-  return {id,item,title:tr('findings.slotWithCount23',item?label(item):id,index,g.label),category:g.triageLabel||tr('findings.priorityReview'),
+  return {id,item,title:tr('findings.unresolvedSlotTitle',item?label(item):id,index,evidenceText(g.label)),category:evidenceText(g.triageLabel)||tr('findings.priorityReview'),
    note:id,words:g.tags.map(t=>t.tag),draw:d=>{
     if(g.explanation)el('p',d,g.explanation)
     for(const t of g.tags)el('code',d,t.tag+' · '+(t.count===null?tr('graph.missingFromSnapshot'):tr('findings.members',t.count)))

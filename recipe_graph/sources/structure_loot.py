@@ -6,7 +6,7 @@ import json
 import zipfile
 
 from recipe_graph.paths import DATA_DIR
-from recipe_graph.graph.structures import read_nbt
+from recipe_graph.artifacts.nbt import read_nbt
 
 CACHE = DATA_DIR / "structure_loot.json.gz"
 

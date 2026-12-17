@@ -474,12 +474,13 @@ function draw(state){
    const role=slotRole(s,selected,index,a)
    inputs.push({id:a,role,slot:s,index,rid:selected,machine:s.machine,blocked:!s.alts.some(has)})
    if(s.unit&&s.alts.length===1&&s.raw[0].startsWith('#fluid:'))el('p',detail,tr('graph.fluidTag',s.raw[0].slice(7),label(a)))
-   if(s.machine&&s.raw[0]==='@port/fluid_input_hatch')btn(detail,tr('graph.alsoReplaceOneCasingWith'),()=>choose(tr('graph.fluidInputHatch'),s.alts))
+   const hint=display().slotHints?.[s.raw[0]]
+   if(s.machine&&hint)btn(detail,names.parts(hint,nameLanguage()),()=>choose(label(s.raw[0]),s.alts))
    else if(s.machine&&s.alts[0]?.startsWith('@built/'))for(const id of s.alts)resourceRow(detail,id,{title:tr('graph.viewConstruction',label(id)),view:mode})
    else if(s.machine&&s.alts.length>1)btn(detail,role+' · '+label(a),()=>choose(tr('graph.machineOptions'),s.alts))
    else if(s.machine)resourceRow(detail,a,{title:(s.alts.some(has)?tr('graph.machine'):tr('graph.missingMachineLabel'))+label(a),view:mode})
    else if(s.alts.length>1&&type!=='recipe_graph:build')btn(detail,role+' · '+s.raw.slice(0,2).map(named).join(' / '),()=>choose(role,s.alts))
-   if(!s.alts.length&&s.raw[0]!=='minecraft:bedrock')el('p',detail,tr('graph.unresolved',s.raw.join(' / ')))
+   if(!s.alts.length&&!buildings[selected.slice(7)]?.disabled)el('p',detail,tr('graph.unresolved',s.raw.join(' / ')))
   }
   for(const id of outs)outputs.push({id,role:outputRole(selected,id)})
  }

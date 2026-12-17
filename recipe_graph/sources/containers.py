@@ -5,7 +5,7 @@ import json
 import re
 
 from recipe_graph.extensions import for_type
-from recipe_graph.graph.structures import read_nbt
+from recipe_graph.artifacts.nbt import read_nbt
 from recipe_graph.sources.structure_loot import CACHE, PIECES, drops
 
 ORDINARY = {"minecraft:chest", "minecraft:barrel", "minecraft:trapped_chest"}
